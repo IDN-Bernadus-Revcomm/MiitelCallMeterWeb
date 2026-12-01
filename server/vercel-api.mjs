@@ -81,6 +81,7 @@ export async function handleVercelRequest(request,route){
   if(!authed)return reply({message:'Please sign in'},401);
   if(route==='master-workspace'){
     const resource=url.searchParams.get('resource');
+    if(resource==='reconciliation-customers'&&request.method==='GET')return proxy(cfg,'cdr/reconciliation-customers');
     if(resource==='reconciliation-config'&&request.method==='GET')return proxy(cfg,'cdr/reconciliation-config?'+new URLSearchParams({company:url.searchParams.get('company')||''}));
     if(resource==='reconciliation-config'&&isPost){if(!isAdmin)return reply({message:'Admin access required'},403);const body=await request.json().catch(()=>null);return proxy(cfg,'cdr/reconciliation-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
     if(resource==='reconciliation-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','offset','status']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr/reconciliation-report?'+qs);}
