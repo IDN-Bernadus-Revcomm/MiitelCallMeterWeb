@@ -49,8 +49,8 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     assert.equal(result.status,200);
     assert.deepEqual(await result.json(),[{company_key:'demo-company'}]);
     assert.equal((await cdrs.fetch(new Request(base+'/api/cdrs?mode=groups'))).status,401);
-    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://api.example.test/call-charge/cdrs?company=demo-company&limit=25&offset=0&mode=detail&month=2026-08&username=Agent&a=021&b=081&from=2026-08-01T10%3A00');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({rows:[],hasMore:false});};
-    assert.equal((await cdrs.fetch(new Request(base+'/api/cdrs?mode=detail&company=demo-company&month=2026-08&username=Agent&a=021&b=081&from=2026-08-01T10:00&limit=25&offset=0&unexpected=ignore',{headers:{cookie:signedCookie}}))).status,200);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://api.example.test/call-charge/cdrs?company=demo-company&limit=25&offset=0&mode=detail&month=2026-08&username=Agent&a=021&b=081&from=2026-08-01T10%3A00&direction=inbound');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({rows:[],hasMore:false});};
+    assert.equal((await cdrs.fetch(new Request(base+'/api/cdrs?mode=detail&company=demo-company&month=2026-08&username=Agent&a=021&b=081&from=2026-08-01T10:00&direction=inbound&limit=25&offset=0&unexpected=ignore',{headers:{cookie:signedCookie}}))).status,200);
     globalThis.fetch=async(url,options)=>{
       assert.equal(url.href,'https://api.example.test/master/numbers?q=021&limit=25&offset=0');
       assert.equal(options.headers.Authorization,'Bearer '+backend);

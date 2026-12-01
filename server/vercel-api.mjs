@@ -129,7 +129,7 @@ export async function handleVercelRequest(request,route){
   }
   if(route==='cdrs'&&request.method==='GET'){
     const query=new URLSearchParams();
-    for(const key of ['company','status','limit','offset','mode','month','q','username','a','b','from','to']){
+    for(const key of ['company','status','limit','offset','mode','month','q','username','a','b','from','to','direction']){
       const value=url.searchParams.get(key);if(value!==null)query.set(key,value);
     }
     return proxy(cfg,'call-charge/cdrs?'+query);

@@ -107,7 +107,7 @@ app.get('/api/summary',requireAuth,(req,res)=>{
 app.get('/api/cdrs',requireAuth,(req,res)=>{
   if(demo)return res.json(req.query.mode?{rows:[],hasMore:false}:[]);
   const qs=new URLSearchParams();
-  for(const key of ['company','status','limit','offset','mode','month','q','username','a','b','from','to'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
+  for(const key of ['company','status','limit','offset','mode','month','q','username','a','b','from','to','direction'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
   return proxy(res,'call-charge/cdrs?'+qs);
 });
 for(const resource of ['customers','numbers']){

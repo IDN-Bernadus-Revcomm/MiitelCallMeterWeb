@@ -57,6 +57,8 @@ svg { flex-shrink: 0; }
 .mobile-menu { display:none; }
 .content { max-width:1560px; margin:0 auto; padding:30px 32px 18px; }
 .toolbar { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:22px; }
+.overview-controls {display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
+@media(max-width:650px){.toolbar:has(.overview-controls){align-items:flex-start;flex-direction:column}.overview-controls{justify-content:flex-start}}
 .eyebrow { font-size:10px; color:#8596a4; letter-spacing:1.5px; font-weight:800; }
 .toolbar h2 { font-size:25px; color:#203748; margin:4px 0 0; font-weight:750; letter-spacing:-.6px; }
 .company-control { display:flex; align-items:center; gap:9px; background:white; border:1px solid var(--border); padding:10px 13px; border-radius:10px; color:#627887; max-width:245px; }
@@ -209,6 +211,15 @@ tbody tr:hover .table-actions-cell {background:#f7fbfe;}
 .filters { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:22px; }
 .cdr-filter-grid {display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) auto;gap:16px;align-items:end;}
 .cdr-detail-filters {grid-template-columns:repeat(3,minmax(0,1fr));}
+.direction-kpi-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.direction-kpi {padding:16px;display:grid;gap:8px;min-width:0;}
+.direction-kpi-label {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#526d80;font-weight:650;font-size:.9rem;}
+.direction-kpi-icon {display:grid;place-items:center;border-radius:10px;background:#e0f2fe;color:#0284c7;width:34px;height:34px;flex-shrink:0;}
+.direction-kpi-icon.teal {background:#dff7f1;color:#0b9c83;}
+.direction-kpi strong {font-size:clamp(1rem,1.65vw,1.4rem);line-height:1.3;overflow-wrap:anywhere;color:#203b4b;}
+.direction-kpi small {color:#71889a;font-size:.8rem;}
+@media(max-width:950px){.direction-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:460px){.direction-kpi-grid{grid-template-columns:minmax(0,1fr);}}
 .cdr-filter-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .cdr-report-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .cdr-report-actions button {display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
