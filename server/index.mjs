@@ -77,7 +77,7 @@ const snapshot=[{
   covered_simulated_gross_margin_pct:'67.23',billing_status:'SIMULATION_ONLY'
 }];
 
-async function proxy(res,path,options={}){
+async function proxy(res,path,options={},binary=false){
   if(!configured)return res.status(503).json({message:'Backend connection is not configured'});
   try{
     const target=new URL(path,backend.endsWith('/')?backend:backend+'/');
@@ -88,6 +88,7 @@ async function proxy(res,path,options={}){
       headers:{...options.headers,Authorization:`Bearer ${apiToken}`},
       redirect:'error',signal:AbortSignal.timeout(120000)
     });
+    if(binary&&response.ok){const type=response.headers.get('content-type');if(!type?.startsWith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))return res.status(502).json({message:'Backend returned an invalid report'});res.setHeader('Content-Type',type);res.setHeader('Content-Disposition',response.headers.get('content-disposition')||'attachment');return res.send(Buffer.from(await response.arrayBuffer()));}
     const parsed=await response.json().catch(()=>null);
     if(!response.ok){
       const safe=typeof parsed?.message==='string' && parsed.message.length<180 ? parsed.message : 'Backend request failed';
@@ -128,6 +129,7 @@ app.get('/api/master/number-details',requireAuth,(req,res)=>{
 });
 app.get('/api/master/workspace',requireAuth,(req,res)=>{
   const resource=req.query.resource;
+  if(resource==='cdr-report'){if(demo||!adminIn(req))return res.status(403).json({message:'Admin access required'});const qs=new URLSearchParams();for(const key of ['company','month'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
   if(resource==='import-history'){
     if(demo)return res.json({rows:[],hasMore:false,historyReady:false});
     const qs=new URLSearchParams();for(const key of ['company','q','status','limit','offset'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);

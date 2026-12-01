@@ -68,6 +68,10 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     };
     const saved=await customers.fetch(new Request(base+'/api/master/customers',{method:'POST',headers:{cookie:adminCookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify({customer_name:'Demo'})}));
     assert.equal(saved.status,200);
+    const reportUrl=base+'/api/master/workspace?resource=cdr-report&company=demo-company&month=2026-11';
+    assert.equal((await masterWorkspace.fetch(new Request(reportUrl,{headers:{cookie:signedCookie}}))).status,403);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://api.example.test/cdr-report/download?company=demo-company&month=2026-11');assert.equal(options.headers.Authorization,'Bearer '+backend);return new Response(new Uint8Array([80,75,3,4]),{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="demo-company-2026-11-CDR.xlsx"'}});};
+    const report=await masterWorkspace.fetch(new Request(reportUrl,{headers:{cookie:adminCookie}}));assert.equal(report.status,200);assert.equal(report.headers.get('content-disposition'),'attachment; filename="demo-company-2026-11-CDR.xlsx"');assert.deepEqual([...new Uint8Array(await report.arrayBuffer())],[80,75,3,4]);
     const actionUrl=base+'/api/master/workspace?resource=number-actions';
     assert.equal((await masterWorkspace.fetch(new Request(actionUrl,{method:'POST',headers:{cookie:signedCookie,'Content-Type':'application/json'},body:'{}'}))).status,403);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://api.example.test/master/number-actions');assert.equal(options.method,'POST');return Response.json({id:'demo'});};
@@ -94,6 +98,10 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=import-history&company=demo-company&limit=25',{headers:{cookie:signedCookie}}))).status,200);
     const prod='https://miitel-call-meter-web.vercel.app';process.env.BACKEND_URL='https://miitelcallmeterapi.onrender.com';process.env.ENABLE_CDR_IMPORT='true';
     const directState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:adminCookie}}))).json();assert.equal(directState.directUploadBase,'https://miitelcallmeterapi.onrender.com');assert.equal(directState.importEnabled,true);
+    const reportPermitUrl=prod+'/api/master/workspace?resource=cdr-report-permit';const reportRequest={company:'demo-company',month:'2026-11',origin:'https://wrong.example'};
+    assert.equal((await masterWorkspace.fetch(new Request(reportPermitUrl,{method:'POST',headers:{cookie:signedCookie,'Content-Type':'application/json'},body:JSON.stringify(reportRequest)}))).status,403);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr-report/permit');assert.deepEqual(JSON.parse(options.body),{company:'demo-company',month:'2026-11',origin:prod});return Response.json({token:'mock-report-permit'});};
+    const reportPermit=await masterWorkspace.fetch(new Request(reportPermitUrl,{method:'POST',headers:{cookie:adminCookie,origin:prod,'Content-Type':'application/json'},body:JSON.stringify(reportRequest)}));assert.equal(reportPermit.status,200);assert.deepEqual(await reportPermit.json(),{token:'mock-report-permit'});
     const permitUrl=prod+'/api/master/workspace?resource=cdr-upload-permit';const permitBody={mode:'import-upload',companyKey:'demo-company',filename:'demo.xlsx',size:8000000,origin:'https://wrong.example'};
     assert.equal((await masterWorkspace.fetch(new Request(permitUrl,{method:'POST',headers:{cookie:signedCookie,'Content-Type':'application/json'},body:JSON.stringify(permitBody)}))).status,403);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/upload-permit');assert.equal(JSON.parse(options.body).origin,prod);assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({token:'mock-upload-permit'});};
