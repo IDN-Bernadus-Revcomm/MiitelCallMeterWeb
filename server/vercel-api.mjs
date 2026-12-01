@@ -37,7 +37,7 @@ async function proxy(cfg,path,options={},binary=false){
       ...options,headers:{...options.headers,Authorization:`Bearer ${cfg.apiToken}`},
       redirect:'error',signal:AbortSignal.timeout(110000)
     });
-    if(binary&&response.ok){const type=response.headers.get('content-type');if(!type?.startsWith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')||!response.body)return reply({message:'Backend returned an invalid report'},502);return new Response(response.body,{status:200,headers:{...baseHeaders,'Content-Type':type,'Content-Disposition':response.headers.get('content-disposition')||'attachment'}});}
+    if(binary&&response.ok){const type=response.headers.get('content-type');if(!['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/pdf'].includes(type?.split(';')[0]||'')||!response.body)return reply({message:'Backend returned an invalid report'},502);return new Response(response.body,{status:200,headers:{...baseHeaders,'Content-Type':type,'Content-Disposition':response.headers.get('content-disposition')||'attachment'}});}
     const data=await response.json().catch(()=>null);
     if(!response.ok)return reply({
       message:typeof data?.message==='string'&&data.message.length<180?data.message:'Backend request failed'
@@ -81,8 +81,8 @@ export async function handleVercelRequest(request,route){
   if(!authed)return reply({message:'Please sign in'},401);
   if(route==='master-workspace'){
     const resource=url.searchParams.get('resource');
-    if(resource==='cdr-report-permit'&&isPost){if(!isAdmin)return reply({message:'Admin access required'},403);if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'cdr-report/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:body.company,month:body.month,origin:url.origin})});}
-    if(resource==='cdr-report'&&request.method==='GET'){if(!isAdmin)return reply({message:'Admin access required'},403);const qs=new URLSearchParams();for(const key of ['company','month']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr-report/download?'+qs,{},true);}
+    if(resource==='cdr-report-permit'&&isPost){if(!isAdmin)return reply({message:'Admin access required'},403);if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'cdr-report/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:body.company,month:body.month,format:body.format,origin:url.origin})});}
+    if(resource==='cdr-report'&&request.method==='GET'){if(!isAdmin)return reply({message:'Admin access required'},403);const qs=new URLSearchParams();for(const key of ['company','month','format']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr-report/download?'+qs,{},true);}
     if(resource==='cdr-upload-permit'&&isPost){
       if(!directUploadBase(cfg,url.origin))return reply({message:'Direct upload is unavailable on this deployment'},403);
       const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid upload request'},400);
