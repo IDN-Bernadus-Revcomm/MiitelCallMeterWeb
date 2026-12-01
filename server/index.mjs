@@ -42,7 +42,7 @@ function sameOrigin(req,res,next){
   next();
 }
 app.get('/health',(_req,res)=>res.json({status:'ok',configured,ratingMode:'SIMULATION_ONLY'}));
-app.get('/api/session',(req,res)=>res.json({authenticated:signedIn(req),configured:configured||demo,demo,importEnabled:importEnabled&&adminIn(req),masterWriteEnabled:!demo&&adminIn(req),maxUploadBytes:32*1024*1024,directUploadBase:null,deployment:'node'}));
+app.get('/api/session',(req,res)=>res.json({authenticated:signedIn(req),configured:configured||demo,demo,importEnabled:importEnabled&&signedIn(req),masterWriteEnabled:!demo&&adminIn(req),maxUploadBytes:32*1024*1024,directUploadBase:null,deployment:'node'}));
 app.post('/api/auth/login',sameOrigin,(req,res)=>{
   if(!configured)return res.status(503).json({message:'Application access is not configured'});
   const key=req.ip||'unknown', now=Date.now();
@@ -129,7 +129,7 @@ app.get('/api/master/number-details',requireAuth,(req,res)=>{
 });
 app.get('/api/master/workspace',requireAuth,(req,res)=>{
   const resource=req.query.resource;
-  if(resource==='cdr-report'){if(demo||!adminIn(req))return res.status(403).json({message:'Admin access required'});const qs=new URLSearchParams();for(const key of ['company','month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
+  if(resource==='cdr-report'){if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
   if(resource==='import-history'){
     if(demo)return res.json({rows:[],hasMore:false,historyReady:false});
     const qs=new URLSearchParams();for(const key of ['company','q','status','limit','offset'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
@@ -153,7 +153,7 @@ const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:32*1024*102
 function uploadProxy(mode){
   return (req,res)=>{
     if(demo)return res.status(503).json({message:'Connect the live API to preview an upload'});
-    if(mode==='import-upload' && (!importEnabled||!adminIn(req)))return res.status(403).json({message:'Admin access and enabled import are required'});
+    if(mode==='import-upload' && !importEnabled)return res.status(403).json({message:'CDR import is disabled on the web deployment'});
     if(!req.file || !req.body?.companyKey || !/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(req.body.companyKey))
       return res.status(400).json({message:'Company key and CDR file required'});
     const form=new FormData();

@@ -35,7 +35,7 @@ Customer profiles can be created or edited from Customers, including creating
 a customer directly from Upload CDR. Set a distinct `ADMIN_ACCESS_TOKEN`
 (minimum 32 characters) on the web service and `MASTER_WRITE_ENABLED=true`
 on the backend only when enabling writes. Sign in using the admin key to
-edit; the existing workspace key can view only. This is a temporary shared
+edit; the existing workspace key allows reading, report downloads, and CDR imports when enabled. This is a temporary shared
 admin credential, not individual-user RBAC. No lifecycle status changes,
 number identity changes are exposed by the customer forms. Number Inventory
 supports registration, lifecycle updates, assign/release, and translation
@@ -74,7 +74,10 @@ short-lived, scope-bound upload permit (the backend API token stays server-side)
 The explicit source timezone/currency and previewed file hash accompany import.
 To enable real imports, apply migration 010B, set backend
 `CDR_IMPORT_ENABLED=true` and frontend `ENABLE_CDR_IMPORT=true`, then sign in
-as admin. Import History lists completed and rolled-back batch attempts and
+with either workspace or admin access. Both can download Excel/PDF reports
+and import CDRs. Detected customer rates are saved as inactive drafts when
+backend master writes and migration 010A are enabled; manual price changes
+and activation still require admin access. Import History lists completed and rolled-back batch attempts and
 legacy stored CDR groups. No final billing or invoice is posted by import.
 
 ## Local development
