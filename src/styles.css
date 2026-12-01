@@ -184,6 +184,12 @@ td strong { font-weight:700; color:#293f51; }
 .page-intro { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:2px; }
 .page-intro h1 { font-size:25px; }
 .filters { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:22px; }
+.cdr-filter-grid {display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) auto;gap:16px;align-items:end;}
+.cdr-detail-filters {grid-template-columns:repeat(3,minmax(0,1fr));}
+.cdr-filter-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.cdr-back {display:flex;gap:7px;align-items:center;margin-bottom:12px;}
+@media(max-width:900px){.cdr-filter-grid,.cdr-detail-filters{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:560px){.cdr-filter-grid,.cdr-detail-filters{grid-template-columns:minmax(0,1fr);}}
 .field { display:flex; flex-direction:column; gap:7px; min-width:200px; }
 .field label,.login-card label { font-size:13px; color:#526b7b; font-weight:700; }
 .field input,.field select,.login-card input { border:1px solid #d9e5ed; border-radius:9px; padding:11px 13px; font-size:14px; color:#273f50; background:#fff; min-width:0; }

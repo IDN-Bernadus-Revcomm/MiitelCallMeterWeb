@@ -10,7 +10,7 @@ import type { LucideIcon } from 'lucide-react';
 import { NumberCreate,NumberAdminActions,NumberFilters } from './number-workspace';
 import { CatalogWorkspace,type CatalogKind } from './catalog-workspace';
 import { RatingSimulation } from './rating-simulation';
-import { ActiveCdrPreview } from './active-cdr-preview';
+import { MonthlyCdrExplorer } from './cdr-explorer';
 import { ImportHistory } from './import-history';
 import { SearchableCustomerSelect } from './searchable-customer-select';
 import {DetailModal} from './detail-modal';
@@ -30,13 +30,6 @@ type Summary = {
   registered_vendor_cost?:Amount; missing_vendor_cost_cdrs?:Amount; vendor_cost_priced_cdrs?:Amount;
 };
 type Session = { authenticated:boolean; configured:boolean; demo:boolean; importEnabled:boolean; masterWriteEnabled?:boolean; maxUploadBytes?:number; directUploadBase?:string|null; deployment?:string };
-type RatedCdr = {
-  miitel_cdr_id:string; source_reference:string; source_row_number:number; call_direction:string;
-  call_outcome:string; call_duration_seconds:number|null; origin_type_code:string|null; destination_code:string|null;
-  discount_code:string|null; vendor_rate_code:string|null; selling_rating_status:string; vendor_rating_status:string;
-  source_call_charge:Amount; simulated_call_charge:Amount; simulated_vendor_cost:Amount; simulated_gross_profit:Amount;
-  call_from_raw?:string|null; call_to_raw?:string|null;
-};
 
 const numberFormat = new Intl.NumberFormat('en-US');
 const moneyFormat = new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -226,31 +219,6 @@ function Overview({rows,loading,error,company,demo,onRetry,onExplore,onUpload,on
   </div>;
 }
 
-function StatusBadge({status}:{status:string}){
-  const tone=status.startsWith('SIMULATED')?'green':status.startsWith('SKIP')?'gray':'amber';
-  return <span className={'badge '+tone}>{label(status).replace('Simulated ','')}</span>;
-}
-function CdrExplorer({companies,company,demo}:{companies:string[];company:string;demo:boolean}){
-  const [mode,setMode]=useState<'legacy'|'active'>('legacy');
-  const [selected,setSelected]=useState(company!=='all'?company:companies[0]||'');
-  const [status,setStatus]=useState('SIMULATED_SPECIAL_RATE'),[offset,setOffset]=useState(0),[rows,setRows]=useState<RatedCdr[]>([]);
-  const [error,setError]=useState(''),[loading,setLoading]=useState(false);
-  const limit=25;
-  useEffect(()=>{setSelected(company!=='all'?company:companies[0]||'');setOffset(0)},[company,companies.join('|')]);
-  useEffect(()=>{if(!selected||mode==='active')return;let valid=true;setLoading(true);setError('');
-    const params=new URLSearchParams({company:selected,status,limit:String(limit),offset:String(offset)});
-    request<RatedCdr[]>('/api/cdrs?'+params).then(data=>{if(valid)setRows(data)}).catch(err=>{if(valid){setError(err.message);setRows([])}}).finally(()=>{if(valid)setLoading(false)});
-    return()=>{valid=false};
-  },[selected,status,offset,mode]);
-  if(mode==='active')return <ActiveCdrPreview companies={companies} company={selected||company} onLegacy={()=>setMode('legacy')}/>;
-  return <div className="page-stack"><div className="page-intro"><div><h1>CDR Explorer</h1><p>Inspect rating results, special prices and held calls.</p></div><button className="outline-button" onClick={()=>setMode('active')}>Active Rate Preview</button></div>
-    <section className="card"><div className="filters"><div className="field"><label>Customer</label><select value={selected} onChange={e=>{setSelected(e.target.value);setOffset(0)}}><option value="">Select customer</option>{companies.map(c=><option key={c}>{c}</option>)}</select></div><div className="field"><label>Selling rating status</label><select value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}><option value="">All statuses</option><option value="SIMULATED_SPECIAL_RATE">Customer special rate</option><option value="SIMULATED_STANDARD_RATE">Standard rate</option><option value="HOLD_INBOUND_POLICY">Held inbound</option><option value="HOLD_ROUTE">Held route</option><option value="HOLD_STANDARD_PRICE">Held standard price</option><option value="SKIP_NO_BILLABLE_USAGE">No billable usage</option></select></div></div>
-    {error&&<ErrorBox message={error}/>}
-    {loading?<div className="loading-card"><Spinner/> Loading CDR ratings…</div>:null}
-    {!loading&&rows.length===0&&<div className="empty-card"><Search/><h3>No records to show</h3><p>{demo?'Local demo shows aggregate data only. Connect the live API for individual CDRs.':'Select a customer or adjust the rating status filter.'}</p></div>}
-    {rows.length>0&&<><div className="table-scroll"><table><thead><tr><th>Source row</th><th>A Number (Caller)</th><th>B Number (Recipient)</th><th>Route</th><th>Duration</th><th>Source charge</th><th>Simulated</th><th>Cost</th><th>Rating</th></tr></thead><tbody>{rows.map(r=><tr key={r.miitel_cdr_id}><td><strong>#{r.source_row_number}</strong><span className="cell-sub">{label(r.call_direction)}</span></td><td className="cdr-phone">{r.call_from_raw??'—'}</td><td className="cdr-phone">{r.call_to_raw??'—'}</td><td><strong>{label(r.destination_code)}</strong><span className="cell-sub">{label(r.origin_type_code)}</span></td><td>{r.call_duration_seconds??'—'}s</td><td>{money(r.source_call_charge)}</td><td><strong>{money(r.simulated_call_charge)}</strong></td><td>{money(r.simulated_vendor_cost)}</td><td><StatusBadge status={r.selling_rating_status}/></td></tr>)}</tbody></table></div><div className="table-footer"><span>Rows {offset+1}–{offset+rows.length}</span><div className="pagination"><button disabled={!offset||loading} className="icon-button" aria-label="Previous page" onClick={()=>setOffset(Math.max(0,offset-limit))}><ChevronLeft size={18}/></button><button disabled={rows.length<limit||loading} className="icon-button" aria-label="Next page" onClick={()=>setOffset(offset+limit)}><ChevronRight size={18}/></button></div></div></>}
-    </section></div>;
-}
 
 type UploadPreview={companyKey:string;sourceReference:string;cdrCount:number;byDirection:{inbound:number;outbound:number;internal:number};missingCharge:number;sourceCharge:string;fileSha256?:string;sourceTimezone?:string|null;sourceCurrency?:string|null};
 function Upload({company,importEnabled,demo,maxUploadBytes,directUploadBase,onComplete,canEdit,onHistory}:{company:string;importEnabled:boolean;demo:boolean;maxUploadBytes:number;directUploadBase?:string|null;onComplete:()=>void;canEdit:boolean;onHistory:()=>void}){
@@ -309,9 +277,9 @@ function Workspace({session,onExit}:{session:Session;onExit:()=>void}){
   return <div className={'app-shell'+(sidebarCollapsed?' sidebar-collapsed':'')}>
     {mobileOpen&&<button className="mobile-overlay" aria-label="Close menu" onClick={()=>setMobileOpen(false)}/>}
     <aside className={'sidebar '+(mobileOpen?'sidebar-open':'')}><Brand/><nav className="sidebar-navigation" aria-label="Main navigation">{[{label:'WORKSPACE',items:nav.filter(n=>n.page==='overview')},{label:'MASTER DATA',items:nav.filter(n=>['customers','numbers','vendors'].includes(n.page))},{label:'PRICING MANAGEMENT',items:nav.filter(n=>['vendor-rates','selling-rates','customer-pricing'].includes(n.page))},{label:'CDR MANAGEMENT',items:nav.filter(n=>['cdrs','upload','import-history'].includes(n.page))},{label:'ANALYTICS',items:nav.filter(n=>['rating-simulation','gross-profit'].includes(n.page))}].map(group=><div className="sidebar-group" key={group.label}><span className="sidebar-label">{group.label}</span>{group.items.map(item=><button key={item.page} className={'nav-item '+(page===item.page?'nav-active':'')} onClick={()=>go(item.page)} title={item.label} aria-label={item.label} aria-current={page===item.page?'page':undefined}><item.icon size={21} strokeWidth={1.8}/><span>{item.label}</span>{page===item.page&&<span className="nav-dot"/>}</button>)}</div>)}</nav><div className="sidebar-bottom"><div className="side-info"><div className="side-info-icon"><Headphones size={20}/></div><div><strong>Call charge</strong><span>Focused workspace</span></div></div><div className="sidebar-mode"><span className="status-dot"/>{session.demo?'Local design demo':'Simulation only'}</div>{!session.demo&&<button className="nav-item logout-link" aria-label="Sign out" title="Sign out" onClick={logout}><LogOut size={20}/>Sign out</button>}</div></aside>
-    <div className="main-shell"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMobileOpen(true)}><Menu size={24}/></button><button className="icon-button desktop-menu" title={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'} aria-label={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'} aria-pressed={sidebarCollapsed} onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</button><span className="breadcrumbs">CallMeter <span>/</span> <strong>{pageNames[page]}</strong></span></div><div className="topbar-right"><div className="mode-pill"><ShieldCheck size={16}/><span>{session.demo?'Demo data':'Simulation'}</span></div><button className="icon-button refresh-button" title="Refresh data" aria-label="Refresh data" onClick={()=>(masterPage||catalogPage||page==='import-history'||page==='gross-profit')?setMasterRevision(n=>n+1):void refresh()}><RefreshCw size={20} className={!masterPage&&!catalogPage&&page!=='import-history'&&page!=='gross-profit'&&loading?'spin':''}/></button><div className="workspace-profile"><div className="profile-avatar">CM</div><div><strong>CallMeter</strong><span>{session.masterWriteEnabled?'Admin workspace':'Viewer workspace'}</span></div></div></div></header><main className="content">{(page==='overview'||page==='cdrs')&&<div className={'toolbar'+(page!=='overview'?' page-scope':'')}>{page==='overview'?<div><span className="eyebrow">MIITEL CALLMETER</span><h2>{pageNames[page]}</h2></div>:<span className="section-label">Customer scope</span>}<div className="company-control"><Building2 size={18}/><select aria-label="Filter customer" value={company} onChange={e=>setCompany(e.target.value)}><option value="all">All customers</option>{companies.map(c=><option key={c}>{c}</option>)}</select><ChevronDown size={16}/></div></div>}
+    <div className="main-shell"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMobileOpen(true)}><Menu size={24}/></button><button className="icon-button desktop-menu" title={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'} aria-label={sidebarCollapsed?'Expand sidebar':'Collapse sidebar'} aria-pressed={sidebarCollapsed} onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</button><span className="breadcrumbs">CallMeter <span>/</span> <strong>{pageNames[page]}</strong></span></div><div className="topbar-right"><div className="mode-pill"><ShieldCheck size={16}/><span>{session.demo?'Demo data':'Simulation'}</span></div><button className="icon-button refresh-button" title="Refresh data" aria-label="Refresh data" onClick={()=>(masterPage||catalogPage||page==='import-history'||page==='gross-profit'||page==='cdrs')?setMasterRevision(n=>n+1):void refresh()}><RefreshCw size={20} className={!masterPage&&!catalogPage&&page!=='import-history'&&page!=='gross-profit'&&loading?'spin':''}/></button><div className="workspace-profile"><div className="profile-avatar">CM</div><div><strong>CallMeter</strong><span>{session.masterWriteEnabled?'Admin workspace':'Viewer workspace'}</span></div></div></div></header><main className="content">{page==='overview'&&<div className="toolbar"><div><span className="eyebrow">MIITEL CALLMETER</span><h2>{pageNames[page]}</h2></div><div className="company-control"><Building2 size={18}/><select aria-label="Filter customer" value={company} onChange={e=>setCompany(e.target.value)}><option value="all">All customers</option>{companies.map(c=><option key={c}>{c}</option>)}</select><ChevronDown size={16}/></div></div>}
       {page==='overview'&&<Overview rows={filtered} loading={loading} error={error} company={company} demo={session.demo} onRetry={refresh} onExplore={c=>{setCompany(c);go('cdrs')}} onUpload={()=>go('upload')} onReport={()=>go('gross-profit')}/>}
-      {page==='cdrs'&&<CdrExplorer companies={companies} company={company} demo={session.demo}/>}
+      {page==='cdrs'&&<MonthlyCdrExplorer companies={companies} company={company} revision={masterRevision}/>}
       {page==='upload'&&<Upload company={company} importEnabled={session.importEnabled} demo={session.demo} maxUploadBytes={session.maxUploadBytes??32*1024*1024} directUploadBase={session.directUploadBase} onComplete={refresh} canEdit={Boolean(session.masterWriteEnabled)} onHistory={()=>go('import-history')}/>}
       {page==='import-history'&&<ImportHistory companies={companies} company={company} revision={masterRevision} onUpload={()=>go('upload')}/>}
       {masterPage&&<MasterList key={page} kind={page} demo={session.demo} revision={masterRevision} canEdit={Boolean(session.masterWriteEnabled)}/>}
