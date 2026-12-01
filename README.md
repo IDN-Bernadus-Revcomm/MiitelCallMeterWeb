@@ -79,6 +79,10 @@ and import CDRs. Detected customer rates are saved as inactive drafts when
 backend master writes and migration 010A are enabled; manual price changes
 and activation still require admin access. Import History lists completed and rolled-back batch attempts and
 legacy stored CDR groups. No final billing or invoice is posted by import.
+Run backend migration 013C for durable MiiTel import jobs. After submitting
+the previewed file, users can leave the Upload CDR page and see live status
+and progress in Import History. Processed rows become visible in CDR
+Explorer only after the complete file is committed.
 
 ## Local development
 

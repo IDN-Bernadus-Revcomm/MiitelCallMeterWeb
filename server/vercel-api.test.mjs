@@ -122,6 +122,12 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     assert.equal((await importUpload.fetch(new Request(uploadUrl,{method:'POST',body:form}))).status,401);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/import-upload');assert.equal(options.headers.Authorization,'Bearer '+backend);assert.equal(options.body.get('previewHash'),'a'.repeat(64));return Response.json({inserted:1,duplicateSkipped:0,customerPricing:{created:1,existing:0,held:0,heldRows:0}});};
     const userImport=await importUpload.fetch(new Request(uploadUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod},body:form}));assert.equal(userImport.status,200);assert.equal((await userImport.json()).customerPricing.created,1);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/queue-import-upload');assert.equal(options.body.get('previewHash'),'a'.repeat(64));return Response.json({jobId:'job-demo',job:{status:'queued'}});};
+    const queued=await importUpload.fetch(new Request(uploadUrl+'?background=true',{method:'POST',headers:{cookie:signedCookie,origin:prod},body:form}));assert.equal(queued.status,200);assert.equal((await queued.json()).jobId,'job-demo');
+    const jobsUrl=prod+'/api/master/workspace?resource=import-jobs&company=demo-company';
+    assert.equal((await masterWorkspace.fetch(new Request(jobsUrl))).status,401);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/import-jobs?company=demo-company');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({ready:true,rows:[{status:'processing',processed_rows:1000,total_rows:49770}]});};
+    assert.equal((await (await masterWorkspace.fetch(new Request(jobsUrl,{headers:{cookie:signedCookie}}))).json()).rows[0].processed_rows,1000);
     const configUrl=prod+'/api/master/workspace?resource=reconciliation-config';
     assert.equal((await masterWorkspace.fetch(new Request(configUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:'{}'}))).status,403);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/reconciliation-config?company=demo-company');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({ready:true,enabled:true});};

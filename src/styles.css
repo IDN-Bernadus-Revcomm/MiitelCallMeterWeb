@@ -212,6 +212,13 @@ tbody tr:hover .table-actions-cell {background:#f7fbfe;}
 .cdr-filter-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .cdr-report-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .cdr-report-actions button {display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.import-job {border-top:1px solid #e2ebf2;padding:18px 0;display:grid;gap:10px;}
+.import-job-heading,.import-job-progress {display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.import-job-progress {font-size:.9rem;color:#476579;}
+.import-progress-track {height:10px;background:#e4eef5;border-radius:999px;overflow:hidden;}
+.import-progress-fill {height:100%;background:#0ea5df;border-radius:999px;transition:width .35s ease;}
+.import-progress-fill.indeterminate {width:30%;animation:import-progress 1.5s ease-in-out infinite alternate;}
+@keyframes import-progress {from {transform:translateX(-100%)} to {transform:translateX(330%)}}
 .cdr-back {display:flex;gap:7px;align-items:center;margin-bottom:12px;}
 @media(max-width:900px){.cdr-filter-grid,.cdr-detail-filters{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:560px){.cdr-filter-grid,.cdr-detail-filters{grid-template-columns:minmax(0,1fr);}}

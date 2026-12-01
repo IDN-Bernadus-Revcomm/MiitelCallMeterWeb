@@ -81,6 +81,7 @@ export async function handleVercelRequest(request,route){
   if(!authed)return reply({message:'Please sign in'},401);
   if(route==='master-workspace'){
     const resource=url.searchParams.get('resource');
+    if(resource==='import-jobs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','id']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr/import-jobs?'+qs);}
     if(resource==='reconciliation-customers'&&request.method==='GET')return proxy(cfg,'cdr/reconciliation-customers');
     if(resource==='reconciliation-config'&&request.method==='GET')return proxy(cfg,'cdr/reconciliation-config?'+new URLSearchParams({company:url.searchParams.get('company')||''}));
     if(resource==='reconciliation-config'&&isPost){if(!isAdmin)return reply({message:'Admin access required'},403);const body=await request.json().catch(()=>null);return proxy(cfg,'cdr/reconciliation-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
@@ -90,7 +91,7 @@ export async function handleVercelRequest(request,route){
     if(resource==='cdr-upload-permit'&&isPost){
       if(!directUploadBase(cfg,url.origin))return reply({message:'Direct upload is unavailable on this deployment'},403);
       const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid upload request'},400);
-      if(['import-upload','vendor-import-upload'].includes(body.mode)&&!cfg.importEnabled)return reply({message:'CDR import is disabled on the web deployment'},403);
+      if(['import-upload','vendor-import-upload','queue-import-upload'].includes(body.mode)&&!cfg.importEnabled)return reply({message:'CDR import is disabled on the web deployment'},403);
       return proxy(cfg,'cdr/upload-permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,origin:url.origin})});
     }
     if(resource==='import-history'&&request.method==='GET'){
@@ -143,7 +144,8 @@ export async function handleVercelRequest(request,route){
     const outgoing=new FormData();outgoing.append('companyKey',company);outgoing.append('file',file,file.name);
     const vendor=url.searchParams.get('source')==='telkom';
     for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])]){const value=form.get(key);if(typeof value==='string')outgoing.append(key,value);}
-    return proxy(cfg,'cdr/'+(vendor?'vendor-':'')+route,{method:'POST',body:outgoing});
+    const queue=!vendor&&route==='import-upload'&&url.searchParams.get('background')==='true';
+    return proxy(cfg,'cdr/'+(vendor?'vendor-':queue?'queue-':'')+route,{method:'POST',body:outgoing});
   }
   return reply({message:'Method not allowed'},405);
 }

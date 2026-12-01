@@ -129,6 +129,7 @@ app.get('/api/master/number-details',requireAuth,(req,res)=>{
 });
 app.get('/api/master/workspace',requireAuth,(req,res)=>{
   const resource=req.query.resource;
+  if(resource==='import-jobs'){if(demo)return res.json({ready:false,rows:[]});const qs=new URLSearchParams();for(const key of ['company','id'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/import-jobs?'+qs);}
   if(resource==='reconciliation-customers'){if(demo)return res.json({ready:false,rows:[]});return proxy(res,'cdr/reconciliation-customers');}
   if(resource==='reconciliation-config'||resource==='reconciliation-report'){if(demo)return res.json({ready:false,enabled:false});const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','offset','status'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/'+resource+'?'+qs);}
   if(resource==='cdr-report'){if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format','kind','assume_jakarta'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
@@ -164,7 +165,8 @@ function uploadProxy(mode){
     const vendor=req.query.source==='telkom';
     for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])])if(typeof req.body[key]==='string')form.append(key,req.body[key]);
     form.append('file',new Blob([req.file.buffer]),req.file.originalname);
-    return proxy(res,'cdr/'+(vendor?'vendor-':'')+mode,{method:'POST',body:form});
+    const queue=!vendor&&mode==='import-upload'&&req.query.background==='true';
+    return proxy(res,'cdr/'+(vendor?'vendor-':queue?'queue-':'')+mode,{method:'POST',body:form});
   };
 }
 app.post('/api/cdr/preview-upload',sameOrigin,requireAuth,upload.single('file'),uploadProxy('preview-upload'));
