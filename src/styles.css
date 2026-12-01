@@ -147,6 +147,10 @@ svg { flex-shrink: 0; }
 .pricing-section h4 { margin:0 0 14px; color:#29445a; font-size:16px; font-weight:700; }
 .pricing-section>.field { margin-bottom:12px; }
 .pricing-section .number-detail-grid { margin-top:16px; margin-bottom:0; }
+.detected-pricing {margin:18px 0;border:1px solid #d7e7ef;border-radius:12px;background:#f8fbfd;overflow:hidden;}
+.detected-pricing h4 {margin:16px 18px 4px;font-size:16px;color:#264458;}
+.detected-pricing p {margin:0 18px 14px;color:#657f90;font-size:14px;}
+.detected-pricing table {background:white;}
 .pricing-picker-field {min-width:0;}
 .pricing-picker-wide {grid-column:span 2;}
 .pricing-picker .searchable-customer-trigger {min-height:50px;padding:10px 13px;align-items:center;}
