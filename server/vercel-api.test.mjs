@@ -147,3 +147,30 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     process.env=old;
   }
 });
+
+test('OLX external session is restricted to a fixed read-only portal and isolated exports',async()=>{
+  const old={...process.env},oldFetch=globalThis.fetch;
+  const base='https://miitel-call-meter-web.vercel.app';
+  const access='test-internal-access-key-not-production-12345',admin='test-internal-admin-key-not-production-12345',api='test-backend-token-not-production-12345',olx='test-olx-portal-key-not-production-12345';
+  try{
+    Object.assign(process.env,{APP_ACCESS_TOKEN:access,ADMIN_ACCESS_TOKEN:admin,BACKEND_API_TOKEN:api,OLX_ACCESS_TOKEN:olx,BACKEND_URL:'https://miitelcallmeterapi.onrender.com',ENABLE_CDR_IMPORT:'true'});
+    const signed=await login.fetch(new Request(base+'/api/auth/login',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:olx})}));
+    assert.equal(signed.status,200);const cookie=signed.headers.get('set-cookie').split(';')[0];
+    const s=await (await session.fetch(new Request(base+'/api/session',{headers:{cookie}}))).json();assert.equal(s.authenticated,true);assert.equal(s.role,'olx');assert.equal(s.masterWriteEnabled,false);assert.equal(s.importEnabled,false);
+    globalThis.fetch=async()=>{throw new Error('unexpected backend call');};
+    assert.equal((await summary.fetch(new Request(base+'/api/summary?company=olx-id',{headers:{cookie}}))).status,403);
+    assert.equal((await cdrs.fetch(new Request(base+'/api/cdrs?company=olx-id',{headers:{cookie}}))).status,403);
+    assert.equal((await customers.fetch(new Request(base+'/api/master/customers',{headers:{cookie}}))).status,403);
+    assert.equal((await numbers.fetch(new Request(base+'/api/master/numbers',{headers:{cookie}}))).status,403);
+    for(const resource of ['catalog','pricing-options','pricing-record','gp-auto','gp-options','gp-estimate','reconciliation-report','import-jobs','import-history','cdr-report','active-cdrs','rating-customer-numbers'])assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource='+resource,{headers:{cookie}}))).status,403);
+    for(const resource of ['cdr-upload-permit','cdr-report-permit','reconciliation-config','pricing-save','pricing-lifecycle','vendor-save','number-actions'])assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource='+resource,{method:'POST',headers:{cookie,origin:base,'Content-Type':'application/json'},body:'{}'}))).status,403);
+    assert.equal((await importUpload.fetch(new Request(base+'/api/cdr/import-upload?background=true',{method:'POST',headers:{cookie,origin:base}}))).status,403);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/cdrs?month=2026-11&direction=inbound');assert.equal(options.headers.Authorization,'Bearer '+api);return Response.json({rows:[],directionStats:[],zones:[],hasMore:false});};
+    const details=await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-cdrs&company=another-tenant&month=2026-11&direction=inbound&kind=reconciliation',{headers:{cookie}}));assert.equal(details.status,200);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/permit');assert.deepEqual(JSON.parse(options.body),{month:'2026-11',format:'pdf',origin:base});return Response.json({token:'scoped-olx-permit'});};
+    const permit=await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-report-permit',{method:'POST',headers:{cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify({month:'2026-11',format:'pdf',company:'other',kind:'reconciliation'})}));assert.equal(permit.status,200);
+    globalThis.fetch=async(url)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/download?month=2026-11&format=pdf');return new Response('%PDF-1',{headers:{'Content-Type':'application/pdf'}});};
+    assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-report&company=other&month=2026-11&format=pdf',{headers:{cookie}}))).status,200);
+    process.env.OLX_ACCESS_TOKEN=admin;const collision=await login.fetch(new Request(base+'/api/auth/login',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:admin})}));assert.equal(collision.status,503);
+  }finally{process.env=old;globalThis.fetch=oldFetch;}
+});

@@ -14,6 +14,7 @@ import { MonthlyCdrExplorer } from './cdr-explorer';
 import { ImportHistory } from './import-history';
 import {ImportJobsPanel,type ImportJob} from './import-jobs';
 import {DirectionCards,type DirectionStat} from './direction-cards';
+import {OlxPortal} from './olx-portal';
 import { SearchableCustomerSelect } from './searchable-customer-select';
 import {DetailModal} from './detail-modal';
 import {decimal,displayDecimal,percentage,durationMMSS} from './display-format';
@@ -33,7 +34,7 @@ type Summary = {
   covered_simulated_gross_margin_pct: Amount; billing_status: string;
   registered_vendor_cost?:Amount; missing_vendor_cost_cdrs?:Amount; vendor_cost_priced_cdrs?:Amount;
 };
-type Session = { authenticated:boolean; configured:boolean; demo:boolean; importEnabled:boolean; masterWriteEnabled?:boolean; maxUploadBytes?:number; directUploadBase?:string|null; deployment?:string };
+type Session = { authenticated:boolean; configured:boolean; demo:boolean; role?:'olx'|'admin'|'user'; importEnabled:boolean; masterWriteEnabled?:boolean; maxUploadBytes?:number; directUploadBase?:string|null; deployment?:string };
 
 const numberFormat = new Intl.NumberFormat('en-US');
 const moneyFormat = new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -168,13 +169,14 @@ function ErrorBox({message,onRetry}:{message:string;onRetry?:()=>void}){
 
 function Login({configured,onLogin}:{configured:boolean;onLogin:()=>void}){
   const [token,setToken]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const olxLogin=window.location.hash==='#olx';
   async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');
     try{await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});setToken('');onLogin();}
     catch(err){setError(err instanceof Error?err.message:'Unable to sign in');}finally{setBusy(false);}
   }
   return <main className="login-page">
     <section className="login-art"><Brand light/><div className="login-art-content"><div className="login-kicker">CALL CHARGE INTELLIGENCE</div><h1>Every call.<br/>Every charge.<br/><span>Clearly accounted for.</span></h1><p>A focused workspace for MiiTel CDR processing, rating and billing insights.</p><div className="login-orbit"><PhoneCall size={72} strokeWidth={1.3}/></div></div><div className="login-footnote"><ShieldCheck size={17}/> Private team workspace</div></section>
-    <section className="login-form-area"><div className="login-card"><img className="login-miitel-wordmark" src="/miitel-wordmark.png" alt="MiiTel"/><div className="login-icon"><LockKeyhole size={26}/></div><h2>Welcome back</h2><p>Enter your workspace access key to continue.</p>
+    <section className="login-form-area"><div className="login-card"><img className="login-miitel-wordmark" src="/miitel-wordmark.png" alt="MiiTel"/><div className="login-icon"><LockKeyhole size={26}/></div><h2>{olxLogin?'OLX Customer Portal':'Welcome back'}</h2><p>{olxLogin?'Enter your OLX access key to view your call records.':'Enter your workspace access key to continue.'}</p>
       {!configured&&<ErrorBox message="Application access is not configured. Set the server environment variables first."/>}
       {error&&<ErrorBox message={error}/>}
       <form onSubmit={submit}><label htmlFor="access">Workspace access key</label><input id="access" type="password" autoComplete="current-password" placeholder="Enter your access key" value={token} onChange={e=>setToken(e.target.value)} required/><button className="primary-button full-width" disabled={busy||!configured||!token}>{busy?<Spinner/>:'Sign in'}</button></form>
@@ -321,7 +323,7 @@ function App(){
   useEffect(()=>{void load()},[load]);
   if(error)return <div className="boot-screen"><Brand/><ErrorBox message={error} onRetry={load}/></div>;
   if(!session)return <div className="boot-screen"><Brand/><Spinner/></div>;
-  return session.authenticated?<Workspace session={session} onExit={load}/>:<Login configured={session.configured} onLogin={load}/>;
+  return session.authenticated?(session.role==='olx'?<OlxPortal directUploadBase={session.directUploadBase} onExit={load}/>:<Workspace session={session} onExit={load}/>):<Login configured={session.configured} onLogin={load}/>;
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

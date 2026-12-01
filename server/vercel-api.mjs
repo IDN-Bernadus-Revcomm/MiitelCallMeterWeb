@@ -18,8 +18,11 @@ function config(){
   const secret=process.env.APP_ACCESS_TOKEN||'';
   const apiToken=process.env.BACKEND_API_TOKEN||'';
   const admin=process.env.ADMIN_ACCESS_TOKEN||'';
+  const olx=process.env.OLX_ACCESS_TOKEN||'';
+  const olxValid=olx.length>=32&&olx!==secret&&olx!==apiToken&&olx!==admin;
   return {
-    secret,apiToken,admin:admin.length>=32&&admin!==secret&&admin!==apiToken?admin:'',configured:secret.length>=32&&apiToken.length>=32,
+    secret,apiToken,admin:admin.length>=32&&admin!==secret&&admin!==apiToken?admin:'',configured:secret.length>=32&&apiToken.length>=32&&(!olx||olxValid),
+    olx:olxValid?olx:'',
     backend:process.env.BACKEND_URL||'https://miitelcallmeterapi.onrender.com',
     importEnabled:process.env.ENABLE_CDR_IMPORT==='true',
     // Reserve space for multipart overhead below Vercel's request limit.
@@ -52,13 +55,15 @@ export async function handleVercelRequest(request,route){
   const cfg=config();
   const url=new URL(request.url);
   const isAdmin=cfg.configured&&Boolean(cfg.admin)&&verifySession(cookieValue(request),cfg.admin);
-  const authed=cfg.configured&&(isAdmin||verifySession(cookieValue(request),cfg.secret));
+  const isOlx=cfg.configured&&Boolean(cfg.olx)&&verifySession(cookieValue(request),cfg.olx);
+  const internal=cfg.configured&&(isAdmin||verifySession(cookieValue(request),cfg.secret));
+  const authed=internal||isOlx;
   const isPost=request.method==='POST';
   const origin=request.headers.get('origin');
   if(isPost&&origin&&origin!==url.origin)return reply({message:'Origin not allowed'},403);
   if(route==='session'&&request.method==='GET')return reply({
     authenticated:authed,configured:cfg.configured,demo:false, masterWriteEnabled:isAdmin,
-    importEnabled:cfg.importEnabled&&authed,maxUploadBytes:cfg.maxUploadBytes,directUploadBase:authed?directUploadBase(cfg,url.origin):null,deployment:'vercel'
+    role:isOlx?'olx':isAdmin?'admin':'user',importEnabled:cfg.importEnabled&&internal&&!isOlx,maxUploadBytes:cfg.maxUploadBytes,directUploadBase:authed?directUploadBase(cfg,url.origin):null,deployment:'vercel'
   });
   if(route==='health'&&request.method==='GET')return reply({status:'ok',configured:cfg.configured,ratingMode:'SIMULATION_ONLY'});
   if(route==='login'&&isPost){
@@ -70,15 +75,27 @@ export async function handleVercelRequest(request,route){
     if(record.count>=5)return reply({message:'Too many attempts. Try again in 10 minutes.'},429);
     const body=await request.json().catch(()=>null);
     const adminLogin=Boolean(cfg.admin)&&equalSecret(body?.token,cfg.admin);
-    if(!adminLogin&&!equalSecret(body?.token,cfg.secret)){
+    const olxLogin=Boolean(cfg.olx)&&equalSecret(body?.token,cfg.olx);
+    if(!adminLogin&&!olxLogin&&!equalSecret(body?.token,cfg.secret)){
       record.count++;attempts.set(key,record);
       return reply({message:'Invalid access key'},401);
     }
     attempts.delete(key);
-    return reply({authenticated:true},200,{'Set-Cookie':sessionHeader(createSession(adminLogin?cfg.admin:cfg.secret),expires)});
+    return reply({authenticated:true},200,{'Set-Cookie':sessionHeader(createSession(olxLogin?cfg.olx:adminLogin?cfg.admin:cfg.secret),expires)});
   }
   if(route==='logout'&&isPost)return reply({authenticated:false},200,{'Set-Cookie':sessionHeader('',0)});
   if(!authed)return reply({message:'Please sign in'},401);
+  // External sessions never enter any internal proxy route, even if the
+  // requested customer or resource is changed in the browser.
+  if(isOlx){
+    if(route!=='master-workspace')return reply({message:'Not available in OLX portal'},403);
+    const resource=url.searchParams.get('resource');
+    if(resource==='olx-months'&&request.method==='GET')return proxy(cfg,'olx-portal/months');
+    if(resource==='olx-cdrs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','direction','username','a','b','from','to','offset']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/cdrs?'+qs);}
+    if(resource==='olx-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','format']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/download?'+qs,{},true);}
+    if(resource==='olx-report-permit'&&isPost){if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'olx-portal/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:body.month,format:body.format,origin:url.origin})});}
+    return reply({message:'Not available in OLX portal'},403);
+  }
   if(route==='master-workspace'){
     const resource=url.searchParams.get('resource');
     if(resource==='import-jobs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','id']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr/import-jobs?'+qs);}

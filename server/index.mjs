@@ -11,9 +11,11 @@ const secret=process.env.APP_ACCESS_TOKEN || '';
 const apiToken=process.env.BACKEND_API_TOKEN || '';
 const backend=process.env.BACKEND_URL || 'https://miitelcallmeterapi.onrender.com';
 const demo=process.env.DEMO_MODE === 'true' && process.env.NODE_ENV !== 'production' && host === '127.0.0.1';
-const configured=secret.length>=32 && apiToken.length>=32;
 const adminCandidate=process.env.ADMIN_ACCESS_TOKEN||'';
 const admin=adminCandidate.length>=32&&adminCandidate!==secret&&adminCandidate!==apiToken?adminCandidate:'';
+const olxCandidate=process.env.OLX_ACCESS_TOKEN||'';
+const olx=olxCandidate.length>=32&&olxCandidate!==secret&&olxCandidate!==apiToken&&olxCandidate!==adminCandidate?olxCandidate:'';
+const configured=secret.length>=32 && apiToken.length>=32 && (!olxCandidate||Boolean(olx));
 const importEnabled=process.env.ENABLE_CDR_IMPORT === 'true' && !demo;
 const cookieName='callmeter_session';
 const secureCookie=process.env.NODE_ENV==='production' || Boolean(process.env.RENDER);
@@ -34,6 +36,7 @@ function readCookie(req){
   return (req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 }
 function adminIn(req){return configured&&Boolean(admin)&&verifySession(readCookie(req),admin);}
+function olxIn(req){return configured&&Boolean(olx)&&verifySession(readCookie(req),olx);}
 function signedIn(req){return demo || (configured && (adminIn(req)||verifySession(readCookie(req),secret)));}
 function requireAuth(req,res,next){if(!signedIn(req))return res.status(401).json({message:'Please sign in'});next();}
 function sameOrigin(req,res,next){
@@ -42,7 +45,7 @@ function sameOrigin(req,res,next){
   next();
 }
 app.get('/health',(_req,res)=>res.json({status:'ok',configured,ratingMode:'SIMULATION_ONLY'}));
-app.get('/api/session',(req,res)=>res.json({authenticated:signedIn(req),configured:configured||demo,demo,importEnabled:importEnabled&&signedIn(req),masterWriteEnabled:!demo&&adminIn(req),maxUploadBytes:32*1024*1024,directUploadBase:null,deployment:'node'}));
+app.get('/api/session',(req,res)=>res.json({authenticated:signedIn(req)||olxIn(req),configured:configured||demo,demo:demo&&!olxIn(req),role:olxIn(req)?'olx':adminIn(req)?'admin':'user',importEnabled:importEnabled&&signedIn(req)&&!olxIn(req),masterWriteEnabled:!demo&&adminIn(req)&&!olxIn(req),maxUploadBytes:32*1024*1024,directUploadBase:null,deployment:'node'}));
 app.post('/api/auth/login',sameOrigin,(req,res)=>{
   if(!configured)return res.status(503).json({message:'Application access is not configured'});
   const key=req.ip||'unknown', now=Date.now();
@@ -50,17 +53,30 @@ app.post('/api/auth/login',sameOrigin,(req,res)=>{
   const record=old && old.until>now ? old : {count:0,until:now+10*60*1000};
   if(record.count>=5)return res.status(429).json({message:'Too many attempts. Try again in 10 minutes.'});
   const adminLogin=Boolean(admin)&&equalSecret(req.body?.token,admin);
-  if(!adminLogin&&!equalSecret(req.body?.token,secret)){
+  const olxLogin=Boolean(olx)&&equalSecret(req.body?.token,olx);
+  if(!adminLogin&&!olxLogin&&!equalSecret(req.body?.token,secret)){
     record.count++; loginAttempts.set(key,record);
     return res.status(401).json({message:'Invalid access key'});
   }
   loginAttempts.delete(key);
-  res.cookie(cookieName,createSession(adminLogin?admin:secret),cookieOptions);
+  res.cookie(cookieName,createSession(olxLogin?olx:adminLogin?admin:secret),cookieOptions);
   res.json({authenticated:true});
 });
 app.post('/api/auth/logout',sameOrigin,(_req,res)=>{
   res.clearCookie(cookieName,{httpOnly:true,sameSite:'strict',secure:secureCookie,path:'/'});
   res.json({authenticated:false});
+});
+// Dedicated external allowlist; all internal routes are denied for OLX.
+app.use('/api',(req,res,next)=>{
+  if(!olxIn(req))return next();
+  if(req.path!=='/master/workspace'||req.method!=='GET')return res.status(403).json({message:'Not available in OLX portal'});
+  const resource=req.query.resource;
+  if(resource==='olx-months')return proxy(res,'olx-portal/months');
+  if(resource==='olx-cdrs'||resource==='olx-report'){
+    const qs=new URLSearchParams();for(const key of resource==='olx-cdrs'?['month','direction','username','a','b','from','to','offset']:['month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
+    return proxy(res,'olx-portal/'+(resource==='olx-cdrs'?'cdrs':'download')+'?'+qs,{},resource==='olx-report');
+  }
+  return res.status(403).json({message:'Not available in OLX portal'});
 });
 
 // Synthetic aggregate for design preview. No customer data in the repository.

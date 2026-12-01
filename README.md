@@ -84,6 +84,18 @@ the previewed file, users can leave the Upload CDR page and see live status
 and progress in Import History. Processed rows become visible in CDR
 Explorer only after the complete file is committed.
 
+### External OLX customer workspace
+
+Set a unique random `OLX_ACCESS_TOKEN` (at least 32 characters) in Vercel
+as a server-only secret, different from every internal access/API key.
+The OLX login link is `https://miitel-call-meter-web.vercel.app/#olx`.
+This shared team credential creates a read-only OLX session; it cannot
+access internal API routes, other tenants, uploads, vendor costs,
+pricing, gross profit, or internal reconciliation reports. The portal
+has its own customer-only dashboard, CDR explorer and Excel/PDF export.
+Rotate or remove the token to revoke existing OLX sessions. Never share
+internal credentials with the customer. A token collision fails closed.
+
 ## Local development
 
 ```sh

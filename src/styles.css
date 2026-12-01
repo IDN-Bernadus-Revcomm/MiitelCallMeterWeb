@@ -218,6 +218,16 @@ tbody tr:hover .table-actions-cell {background:#f7fbfe;}
 .direction-kpi-icon.teal {background:#dff7f1;color:#0b9c83;}
 .direction-kpi strong {font-size:clamp(1rem,1.65vw,1.4rem);line-height:1.3;overflow-wrap:anywhere;color:#203b4b;}
 .direction-kpi small {color:#71889a;font-size:.8rem;}
+.olx-hero {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:30px 34px;border-radius:18px;background:linear-gradient(115deg,#009bd6,#43c3e8);color:#fff;box-shadow:0 8px 25px #1598cc20;}
+.olx-hero .eyebrow {color:#d9f5ff;}
+.olx-hero h2 {font-size:clamp(1.4rem,2.5vw,2rem);font-weight:750;margin:12px 0 8px;color:#fff;}
+.olx-hero p {color:#eafaff;max-width:650px;margin-bottom:20px;line-height:1.6;}
+.olx-hero>svg {flex-shrink:0;margin:0 24px;color:#d2f3ff;}
+.olx-zone-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.olx-zone-card {border:1px solid #dceaf3;border-radius:14px;background:#f7fbfd;padding:18px;display:grid;gap:9px;color:#526d80;}
+.olx-zone-card strong {font-size:1.65rem;color:#203b4b;}
+.olx-zone-card small {font-size:.85rem;}
+@media(max-width:720px){.olx-zone-grid{grid-template-columns:1fr}.olx-hero{padding:24px}.olx-hero>svg{display:none}}
 @media(max-width:950px){.direction-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:460px){.direction-kpi-grid{grid-template-columns:minmax(0,1fr);}}
 .cdr-filter-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
