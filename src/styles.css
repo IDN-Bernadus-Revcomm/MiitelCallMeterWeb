@@ -147,6 +147,18 @@ svg { flex-shrink: 0; }
 .pricing-section h4 { margin:0 0 14px; color:#29445a; font-size:16px; font-weight:700; }
 .pricing-section>.field { margin-bottom:12px; }
 .pricing-section .number-detail-grid { margin-top:16px; margin-bottom:0; }
+.pricing-picker-field {min-width:0;}
+.pricing-picker-wide {grid-column:span 2;}
+.pricing-picker .searchable-customer-trigger {min-height:50px;padding:10px 13px;align-items:center;}
+.pricing-picker .pricing-option-copy {display:flex;flex-direction:column;gap:3px;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.pricing-option-amount {font-size:15px;color:#087ba9;font-weight:750;line-height:1.3;}
+.pricing-picker .pricing-option-copy strong {font-size:14px;font-weight:650;}
+.pricing-picker .pricing-option-copy small {font-size:12px;line-height:1.35;}
+.pricing-picker .dropdown-option {padding:11px 13px;}
+.pricing-picker-panel .dropdown-options {max-height:300px;}
+.pricing-picker-validation {position:absolute!important;opacity:0;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;pointer-events:none;}
+.required-mark {color:#a64a36;}
+@media(max-width:700px){.pricing-picker-wide{grid-column:span 1;}}
 .table-scroll { overflow:auto; width:100%; }
 table { border-collapse:collapse; min-width:710px; width:100%; font-size:13px; color:#516a7a; white-space:nowrap; }
 thead { background:#f5f9fc; color:#6e8190; }
