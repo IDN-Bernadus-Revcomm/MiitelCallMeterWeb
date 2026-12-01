@@ -4,12 +4,26 @@ import type {CatalogKind} from './catalog-workspace';
 
 type Row=Record<string,string|number|boolean|null>;
 export const jakartaToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+export function isPricingDraft(row:Row){return row.status==='inactive'&&String(row.rate_code??row.discount_code??'').startsWith('APP-DRAFT-');}
+export function PricingRowAction({kind,row,onChanged,onRevision}:{kind:CatalogKind;row:Row;onChanged:(message:string)=>void;onRevision:()=>void}){
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  if(kind==='vendors')return null;
+  const ended=Boolean(row.effective_to&&Date.parse(String(row.effective_to))<=Date.now());const active=row.status==='active'&&!ended;
+  const draft=isPricingDraft(row);
+  async function change(){
+    if(!active&&!draft){onRevision();return;}
+    if(kind==='customer-pricing'&&!active&&!row.approved_at){setError('Approval required before activation.');return;}
+    if(!window.confirm(active?'Deactivate this rate now? Historical call charges remain unchanged.':'Activate this draft for its effective period?'))return;
+    setBusy(true);setError('');try{const r=await fetch('/api/master/workspace?resource=pricing-lifecycle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,id:row.id,action:active?'end':'publish',confirmed:true,end_on:jakartaToday()})});const data=await r.json();if(!r.ok)throw new Error(data.message||'Rate action failed');onChanged(active?'Rate deactivated. Historical period retained.':'Rate activated.');}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  return <div className="rate-row-action"><button type="button" className={'outline-button small '+(active?'rate-deactivate':'rate-activate')} disabled={busy} title={!active&&!draft?'Create a current revision to preserve historical pricing':undefined} onClick={()=>void change()}>{busy?'Saving…':active?'Deactivate':'Activate'}</button>{error&&<span role="alert" className="rate-action-error">{error}</span>}</div>;
+}
 export function PricingLifecycle({kind,row,onChanged}:{kind:CatalogKind;row:Row;onChanged:(message:string)=>void}){
   const [replace,setReplace]=useState(false),[endOn,setEndOn]=useState(jakartaToday),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const isDraft=row.status==='inactive'&&String(row.rate_code??row.discount_code??'').startsWith('APP-DRAFT-');
   const ended=Boolean(row.effective_to&&Date.parse(String(row.effective_to))<=Date.now());
   if(kind==='vendors')return null;
-  if(kind==='customer-pricing')return isDraft?<div className="chart-note"><CircleAlert size={17}/> Approval requires an individually authenticated approver. This draft is not active.</div>:null;
+  if(kind==='customer-pricing'&&isDraft&&!row.approved_at)return <div className="chart-note"><CircleAlert size={17}/> Approval requires an individually authenticated approver. This draft is not active.</div>;
   if(!isDraft&&(row.status!=='active'||ended))return null;
   async function change(action:'publish'|'end'){
     const confirm=action==='publish'?`Publish this rate for its selected effective period? A start date of today means effective now. ${replace?'An earlier overlapping exact-scope rate may be ended at the new start date. ':''}Historical rates are preserved.`:'End this rate on '+endOn+' (Jakarta)? Existing call-time history remains valid.';
