@@ -1,7 +1,8 @@
+import {decimal} from './display-format';
 import React,{useEffect,useState} from 'react';
 import {ChevronLeft,ChevronRight,CircleAlert,ShieldCheck} from 'lucide-react';
 type Row={id:string;source_reference:string;source_row_number:number;call_direction:string;call_outcome:string;call_duration_seconds:number|null;source_call_charge:string|null;source_currency:string|null;rating_status:string;reason:string|null;failed_stage:string|null;vendor_rate_code:string|null;selling_rate_code:string|null;registered_cost:string|null;rated_charge:string|null;rate_currency:string|null;estimated_gross_profit:string|null};
-const amount=(v:string|null,currency:string|null)=>v==null?'—':(currency?`${currency} `:'')+new Intl.NumberFormat('en-US',{maximumFractionDigits:8}).format(Number(v));
+const amount=(v:string|null,currency:string|null)=>v==null?'—':(currency?`${currency} `:'')+decimal(v);
 export function ActiveCdrPreview({companies,company,onLegacy}:{companies:string[];company:string;onLegacy:()=>void}){
   const [selected,setSelected]=useState(company==='all'?companies[0]||'':company),[direction,setDirection]=useState('outbound'),[assumed,setAssumed]=useState(false),[offset,setOffset]=useState(0),[rows,setRows]=useState<Row[]>([]),[hasMore,setHasMore]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   useEffect(()=>{setSelected(company==='all'?companies[0]||'':company);setOffset(0)},[company,companies.join('|')]);

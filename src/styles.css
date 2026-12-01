@@ -467,3 +467,11 @@ tbody tr:hover{background:#f7fbfe}
 .dropdown-message{margin:0;padding:20px 16px;font-size:14px;color:#6b8394}
 .upload-page .dropzone{min-height:250px}
 @media(max-width:650px){.upload-page .upload-metadata{grid-template-columns:1fr;gap:13px}.upload-page .dropzone{min-height:210px}.searchable-customer-panel .dropdown-options{max-height:220px}}
+.detail-modal{position:fixed;inset:0;margin:auto;width:min(760px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 44px);overflow:auto;border:1px solid #dce8ef;background:#fff;border-radius:16px;padding:0;box-shadow:0 24px 70px #142f4555;color:#203b50;overscroll-behavior:contain}
+.detail-modal-wide{width:min(1080px,calc(100% - 40px))}
+.detail-modal::backdrop{background:#132e485c;backdrop-filter:blur(2px)}
+.detail-modal>.card{max-width:none;width:100%;border:0;box-shadow:none;border-radius:0;padding:24px}
+.detail-modal>.card>.card-title{position:sticky;top:-24px;background:#fff;padding:15px 0 14px;margin-top:-15px;z-index:5;border-bottom:1px solid #e8eff5}
+.detail-modal .number-detail-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.detail-modal .number-detail-grid strong{overflow-wrap:anywhere}
+@media(max-width:550px){.detail-modal,.detail-modal-wide{width:calc(100% - 20px);max-height:calc(100dvh - 24px);border-radius:12px}.detail-modal>.card{padding:17px}.detail-modal>.card>.card-title{top:-17px}.detail-modal .number-detail-grid{grid-template-columns:1fr}}
