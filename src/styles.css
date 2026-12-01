@@ -188,7 +188,14 @@ td strong { font-weight:700; color:#293f51; }
 .amount-input>span {padding:0 12px;color:#587387;font-weight:600;}
 .field .amount-input input {border:0;border-radius:0;background:transparent;min-width:0;width:100%;}
 .amount-input:focus-within {outline:2px solid #90d7f7;}
-.rate-status-cell {display:flex;align-items:center;gap:8px;}
+.table-status-cell {min-width:110px;padding-right:22px;}
+.table-actions-cell {position:sticky;right:0;z-index:2;background:#fff;border-left:1px solid #e2ebf2;box-shadow:-5px 0 9px -8px #244b6450;}
+thead .table-actions-cell {background:#f3f7fb;}
+tbody tr:hover .table-actions-cell {background:#f7fbfe;}
+.table-action-group {display:flex;gap:12px;align-items:flex-start;justify-content:flex-start;}
+.table-action-group .rate-row-action button {min-width:106px;min-height:32px;}
+.table-action-group>button {min-height:32px;min-width:58px;}
+@media(max-width:700px){.table-actions-cell{position:static;box-shadow:none;}}
 .rate-row-action {display:flex;align-items:flex-start;flex-direction:column;gap:5px;}
 .rate-row-action .rate-activate {color:#087b62;border-color:#b9e7d7;background:#f0faf5;}
 .rate-row-action .rate-deactivate {color:#a64a36;border-color:#efc6bd;background:#fff5f2;}
