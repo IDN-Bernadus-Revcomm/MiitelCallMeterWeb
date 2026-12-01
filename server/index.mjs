@@ -164,6 +164,7 @@ app.get('/api/master/workspace',requireAuth,(req,res)=>{
   return proxy(res,'master/'+resource+'?'+qs);
 });
 app.post('/api/master/workspace',sameOrigin,requireAuth,(req,res)=>{
+  if(req.query.resource==='reconciliation-run'){if(demo)return res.status(403).json({message:'Reconciliation unavailable in demo mode'});return proxy(res,'cdr/reconciliation-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});}
   if(demo||(req.query.resource!=='rating-simulate'&&!adminIn(req)))return res.status(403).json({message:'Admin access required'});
   if(req.query.resource==='reconciliation-config')return proxy(res,'cdr/reconciliation-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});
   if(!['number-actions','vendor-save','pricing-save','pricing-lifecycle','rating-simulate'].includes(req.query.resource))return res.status(405).json({message:'Method not allowed'});
