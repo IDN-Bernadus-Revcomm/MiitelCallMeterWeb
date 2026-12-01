@@ -423,3 +423,18 @@ tbody tr:hover{background:#f7fbfe}
 .mode-pill{white-space:nowrap;flex-shrink:0}
 .topbar-left{flex:1}.topbar-right{flex-shrink:0}
 @media(min-width:801px) and (max-width:1180px){.nav-dot{display:none}.workspace-profile>div:last-child{display:none}}
+.rating-customer-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:20px}
+.rating-call-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;align-items:start}
+.customer-autocomplete{position:relative;min-width:0}
+.customer-autocomplete-input{display:flex;align-items:center;gap:9px;border:1px solid #d7e3ec;border-radius:9px;padding:0 11px;color:#7291a5;background:#fff}
+.customer-autocomplete-input:focus-within{border-color:#078fcf;box-shadow:0 0 0 3px #d8f2ff}
+.customer-autocomplete-input input{flex:1;border:0;background:transparent;min-width:0;padding:10px 0;outline:none!important}
+.customer-autocomplete-input .icon-button{border:0;width:28px;height:28px}
+.customer-suggestions{position:absolute;z-index:12;top:100%;left:0;right:0;border:1px solid #d4e4f0;background:#fff;box-shadow:0 8px 20px #244b6420;border-radius:10px;margin-top:5px;max-height:240px;overflow:auto}
+.customer-suggestions button{width:100%;border:0;background:#fff;display:flex;text-align:left;flex-direction:column;gap:4px;padding:12px 14px;color:#28475d;border-bottom:1px solid #edf3f7}
+.customer-suggestions button:hover,.customer-suggestions button:focus-visible{background:#eaf7ff}
+.customer-suggestions button span,.customer-suggestions p{font-size:13px;color:#6b8394}
+.customer-suggestions p{padding:12px 14px;margin:0}
+.selected-customer{display:flex;align-items:center;gap:7px;color:#087e66;font-size:13px;margin-top:5px}
+.rating-warning{margin:0 0 19px;background:#fff5e3;color:#95691d;align-items:center;flex-wrap:wrap}.rating-warning span{flex:1;min-width:180px}
+@media(max-width:650px){.rating-customer-grid{grid-template-columns:1fr}.rating-call-grid{grid-template-columns:1fr}.rating-warning span{min-width:0}}

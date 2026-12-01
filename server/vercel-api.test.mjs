@@ -82,6 +82,10 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://api.example.test/master/gp-estimate?company=demo-company&direction=outbound&month=2026-08&rate_code=V-001&assume_legacy=true');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({estimated_gross_profit:100});};
     const gp=await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=gp-estimate&company=demo-company&month=2026-08&direction=outbound&rate_code=V-001&assume_legacy=true&unexpected=ignored',{headers:{cookie:signedCookie}}));
     assert.equal(gp.status,200);assert.deepEqual(await gp.json(),{estimated_gross_profit:100});
+    globalThis.fetch=async(url)=>{assert.equal(url.href,'https://api.example.test/master/gp-auto?company=demo-company&direction=outbound&month=2026-08&assume_legacy=true');return Response.json({status:'estimated'});};
+    assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=gp-auto&company=demo-company&month=2026-08&direction=outbound&assume_legacy=true',{headers:{cookie:signedCookie}}))).status,200);
+    globalThis.fetch=async(url)=>{assert.equal(url.href,'https://api.example.test/master/rating-customer-numbers?id=demo');return Response.json([]);};
+    assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=rating-customer-numbers&id=demo',{headers:{cookie:signedCookie}}))).status,200);
     globalThis.fetch=async(url)=>{assert.equal(url.href,'https://api.example.test/cdr/import-history?company=demo-company&limit=25');return Response.json({rows:[],hasMore:false,historyReady:true});};
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=import-history&company=demo-company&limit=25',{headers:{cookie:signedCookie}}))).status,200);
     const prod='https://miitel-call-meter-web.vercel.app';process.env.BACKEND_URL='https://miitelcallmeterapi.onrender.com';process.env.ENABLE_CDR_IMPORT='true';
