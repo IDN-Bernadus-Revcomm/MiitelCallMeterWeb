@@ -81,12 +81,15 @@ export async function handleVercelRequest(request,route){
   if(!authed)return reply({message:'Please sign in'},401);
   if(route==='master-workspace'){
     const resource=url.searchParams.get('resource');
-    if(resource==='cdr-report-permit'&&isPost){if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'cdr-report/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:body.company,month:body.month,format:body.format,origin:url.origin})});}
-    if(resource==='cdr-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','month','format']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr-report/download?'+qs,{},true);}
+    if(resource==='reconciliation-config'&&request.method==='GET')return proxy(cfg,'cdr/reconciliation-config?'+new URLSearchParams({company:url.searchParams.get('company')||''}));
+    if(resource==='reconciliation-config'&&isPost){if(!isAdmin)return reply({message:'Admin access required'},403);const body=await request.json().catch(()=>null);return proxy(cfg,'cdr/reconciliation-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+    if(resource==='reconciliation-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','offset','status']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr/reconciliation-report?'+qs);}
+    if(resource==='cdr-report-permit'&&isPost){if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'cdr-report/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:body.company,month:body.month,format:body.format,kind:body.kind,assumeJakarta:body.assumeJakarta,origin:url.origin})});}
+    if(resource==='cdr-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['company','month','format','kind','assume_jakarta']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'cdr-report/download?'+qs,{},true);}
     if(resource==='cdr-upload-permit'&&isPost){
       if(!directUploadBase(cfg,url.origin))return reply({message:'Direct upload is unavailable on this deployment'},403);
       const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid upload request'},400);
-      if(body.mode==='import-upload'&&!cfg.importEnabled)return reply({message:'CDR import is disabled on the web deployment'},403);
+      if(['import-upload','vendor-import-upload'].includes(body.mode)&&!cfg.importEnabled)return reply({message:'CDR import is disabled on the web deployment'},403);
       return proxy(cfg,'cdr/upload-permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,origin:url.origin})});
     }
     if(resource==='import-history'&&request.method==='GET'){
@@ -137,8 +140,9 @@ export async function handleVercelRequest(request,route){
       return reply({message:'Company key and CDR file required'},400);
     if(file.size>cfg.maxUploadBytes)return reply({message:'File exceeds this deployment upload limit'},413);
     const outgoing=new FormData();outgoing.append('companyKey',company);outgoing.append('file',file,file.name);
-    for(const key of ['sourceTimezone','sourceCurrency','previewHash']){const value=form.get(key);if(typeof value==='string')outgoing.append(key,value);}
-    return proxy(cfg,'cdr/'+route,{method:'POST',body:outgoing});
+    const vendor=url.searchParams.get('source')==='telkom';
+    for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])]){const value=form.get(key);if(typeof value==='string')outgoing.append(key,value);}
+    return proxy(cfg,'cdr/'+(vendor?'vendor-':'')+route,{method:'POST',body:outgoing});
   }
   return reply({message:'Method not allowed'},405);
 }

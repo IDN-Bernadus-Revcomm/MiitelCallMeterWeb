@@ -129,7 +129,8 @@ app.get('/api/master/number-details',requireAuth,(req,res)=>{
 });
 app.get('/api/master/workspace',requireAuth,(req,res)=>{
   const resource=req.query.resource;
-  if(resource==='cdr-report'){if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
+  if(resource==='reconciliation-config'||resource==='reconciliation-report'){if(demo)return res.json({ready:false,enabled:false});const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','offset','status'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/'+resource+'?'+qs);}
+  if(resource==='cdr-report'){if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format','kind','assume_jakarta'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
   if(resource==='import-history'){
     if(demo)return res.json({rows:[],hasMore:false,historyReady:false});
     const qs=new URLSearchParams();for(const key of ['company','q','status','limit','offset'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
@@ -146,10 +147,11 @@ app.get('/api/master/workspace',requireAuth,(req,res)=>{
 });
 app.post('/api/master/workspace',sameOrigin,requireAuth,(req,res)=>{
   if(demo||(req.query.resource!=='rating-simulate'&&!adminIn(req)))return res.status(403).json({message:'Admin access required'});
+  if(req.query.resource==='reconciliation-config')return proxy(res,'cdr/reconciliation-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});
   if(!['number-actions','vendor-save','pricing-save','pricing-lifecycle','rating-simulate'].includes(req.query.resource))return res.status(405).json({message:'Method not allowed'});
   return proxy(res,'master/'+req.query.resource,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});
 });
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:32*1024*1024,files:1,fields:4}});
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:32*1024*1024,files:1,fields:5}});
 function uploadProxy(mode){
   return (req,res)=>{
     if(demo)return res.status(503).json({message:'Connect the live API to preview an upload'});
@@ -158,9 +160,10 @@ function uploadProxy(mode){
       return res.status(400).json({message:'Company key and CDR file required'});
     const form=new FormData();
     form.append('companyKey',req.body.companyKey);
-    for(const key of ['sourceTimezone','sourceCurrency','previewHash'])if(typeof req.body[key]==='string')form.append(key,req.body[key]);
+    const vendor=req.query.source==='telkom';
+    for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])])if(typeof req.body[key]==='string')form.append(key,req.body[key]);
     form.append('file',new Blob([req.file.buffer]),req.file.originalname);
-    return proxy(res,'cdr/'+mode,{method:'POST',body:form});
+    return proxy(res,'cdr/'+(vendor?'vendor-':'')+mode,{method:'POST',body:form});
   };
 }
 app.post('/api/cdr/preview-upload',sameOrigin,requireAuth,upload.single('file'),uploadProxy('preview-upload'));

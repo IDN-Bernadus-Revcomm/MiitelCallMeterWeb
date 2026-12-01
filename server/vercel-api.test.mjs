@@ -122,6 +122,15 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     assert.equal((await importUpload.fetch(new Request(uploadUrl,{method:'POST',body:form}))).status,401);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/import-upload');assert.equal(options.headers.Authorization,'Bearer '+backend);assert.equal(options.body.get('previewHash'),'a'.repeat(64));return Response.json({inserted:1,duplicateSkipped:0,customerPricing:{created:1,existing:0,held:0,heldRows:0}});};
     const userImport=await importUpload.fetch(new Request(uploadUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod},body:form}));assert.equal(userImport.status,200);assert.equal((await userImport.json()).customerPricing.created,1);
+    const configUrl=prod+'/api/master/workspace?resource=reconciliation-config';
+    assert.equal((await masterWorkspace.fetch(new Request(configUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:'{}'}))).status,403);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/reconciliation-config?company=demo-company');assert.equal(options.headers.Authorization,'Bearer '+backend);return Response.json({ready:true,enabled:true});};
+    assert.equal((await masterWorkspace.fetch(new Request(configUrl+'&company=demo-company',{headers:{cookie:signedCookie}}))).status,200);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/upload-permit');assert.equal(JSON.parse(options.body).mode,'vendor-import-upload');assert.equal(JSON.parse(options.body).month,'2026-11');return Response.json({token:'vendor-test'});};
+    assert.equal((await masterWorkspace.fetch(new Request(permitUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:JSON.stringify({...permitBody,mode:'vendor-import-upload',month:'2026-11'})}))).status,200);
+    const vendorForm=new FormData();vendorForm.append('companyKey','demo-company');vendorForm.append('file',new File(['sample'],'demo.csv'));vendorForm.append('month','2026-11');vendorForm.append('previewHash','a'.repeat(64));
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/vendor-import-upload');assert.equal(options.body.get('month'),'2026-11');return Response.json({inserted:1});};
+    assert.equal((await importUpload.fetch(new Request(uploadUrl+'?source=telkom',{method:'POST',headers:{cookie:signedCookie,origin:prod},body:vendorForm}))).status,200);
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=unknown',{headers:{cookie:adminCookie}}))).status,405);
     const signedOut=await logout.fetch(new Request(base+'/api/auth/logout',{method:'POST',headers:{origin:base,cookie:signedCookie}}));
     assert.ok(signedOut.headers.get('Set-Cookie').includes('Max-Age=0'));
