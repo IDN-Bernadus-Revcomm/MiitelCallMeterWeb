@@ -30,6 +30,7 @@ type Summary = {
   total_cdr: Amount; skipped_no_usage: Amount; simulated_cdrs: Amount; held_selling_cdrs: Amount;
   simulated_vendor_cdrs: Amount; paid_source_matches: Amount; charge_mismatches: Amount;
   source_call_charge: Amount; simulated_call_charge: Amount; held_source_call_charge: Amount;
+  final_call_charge?:Amount;pending_final_cdrs?:Amount;
   covered_vendor_cost: Amount; covered_selling: Amount; covered_simulated_gross_profit: Amount;
   covered_simulated_gross_margin_pct: Amount; billing_status: string;
   registered_vendor_cost?:Amount; missing_vendor_cost_cdrs?:Amount; vendor_cost_priced_cdrs?:Amount;
@@ -197,13 +198,15 @@ function Hero({company,demo,onUpload,onReport}:{company:string;demo:boolean;onUp
 function Overview({rows,loading,error,company,demo,onRetry,onExplore,onUpload,onReport}:{rows:Summary[];loading:boolean;error:string;company:string;demo:boolean;onRetry:()=>void;onExplore:(company:string,month:string)=>void;onUpload:()=>void;onReport:()=>void}){
   const sum=(key:keyof Summary)=>rows.reduce((a,r)=>a+num(r[key] as Amount),0);
   const total= sum('total_cdr'), simulated=sum('simulated_cdrs'), held=sum('held_selling_cdrs'), skipped=sum('skipped_no_usage');
-  const source=sum('source_call_charge');
+  const revenue=(r:Summary):Amount=>r.company_key==='olx-id'?r.final_call_charge??null:r.final_call_charge??r.source_call_charge;
+  const pending=rows.reduce((n,r)=>n+(r.company_key==='olx-id'?num(r.pending_final_cdrs??(r.final_call_charge==null?r.total_cdr:0)):0),0);
+  const source=rows.some(r=>revenue(r)!=null)?rows.reduce((n,r)=>n+num(revenue(r)),0):null;
   const costReady=rows.every(r=>r.missing_vendor_cost_cdrs!=null&&r.vendor_cost_priced_cdrs!=null);
   const missingCost=sum('missing_vendor_cost_cdrs'),pricedCost=sum('vendor_cost_priced_cdrs');
   const cost=costReady&&(pricedCost>0||missingCost===0)?sum('registered_vendor_cost'):null;
-  const profit=cost===null?null:source-cost;
-  const eligible=simulated+held, coverage=eligible?simulated/eligible*100:0, margin=profit!==null&&source>0?profit/source*100:NaN;
-  const bars=[{label:'Reported source charge',value:source,color:'#0ea5e9'},
+  const profit=cost===null||source===null||pending>0?null:source-cost;
+  const eligible=simulated+held, coverage=eligible?simulated/eligible*100:0, margin=profit!==null&&source!==null&&source>0?profit/source*100:NaN;
+  const bars=[{label:'Final call charge',value:source,color:'#0ea5e9'},
     {label:'Vendor cost',value:cost,color:'#f2ae58'},
     {label:'Estimated gross profit',value:profit,color:profit!==null&&profit<0?'#d86b60':'#15b8a1'}];
   const max=Math.max(1,...bars.map(b=>Math.abs(b.value??0)));
@@ -213,19 +216,19 @@ function Overview({rows,loading,error,company,demo,onRetry,onExplore,onUpload,on
     {loading?<div className="loading-card"><Spinner/> Loading call charge summary…</div>:null}
     {!loading&&!error&&!rows.length&&<div className="empty-card"><Database/><h3>No CDR summary yet</h3><p>Upload a MiiTel CDR file or check the selected customer.</p></div>}
     {rows.length>0&&<>
-      <div className="section-heading"><div><h2>Financial overview</h2><p>Reported call charges and registered-rate estimates</p></div><span className="section-label"><Activity size={15}/> {count(total)} CDR records</span></div>
+      <div className="section-heading"><div><h2>Financial overview</h2><p>Final call charges for reconciled OLX records; reported charges for standard customers</p></div><span className="section-label"><Activity size={15}/> {count(total)} CDR records</span></div>
       <div className="metrics-grid">
-        <MetricCard title="Source call charge" value={money(source)} detail="Reported by MiiTel" icon={Wallet} tone="blue"/>
+        <MetricCard title="Final call charge" value={money(source)} detail={pending?`${count(pending)} OLX CDRs pending · confirmed subtotal`:'Reconciled / reported charge'} icon={Wallet} tone="blue"/>
         <MetricCard title="Vendor cost" value={money(cost)} detail={missingCost?`${count(missingCost)} calls without a cost rate`:'Based on registered vendor rates'} icon={ArrowDownRight} tone="amber"/>
-        <MetricCard title="Estimated gross profit" value={money(profit)} detail={profit===null?'Vendor cost not available':`${percent(margin)} margin${missingCost?' · provisional':''}`} icon={ArrowUpRight} tone="teal"/>
+        <MetricCard title="Estimated gross profit" value={money(profit)} detail={pending?'Pending OLX billing review':profit===null?'Vendor cost not available':`${percent(margin)} margin${missingCost?' · provisional':''}`} icon={ArrowUpRight} tone="teal"/>
         <MetricCard title="Total CDRs" value={count(total)} detail={`${count(skipped)} without billable usage`} icon={PhoneCall} tone="sky"/>
       </div>
-      <DirectionCards stats={directionStats}/>
+      <DirectionCards stats={directionStats} finalCharges/>
       <div className="chart-grid">
-        <section className="card"><div className="card-title"><div><h3>Call charge breakdown</h3><p>Amounts in Indonesian rupiah</p></div><div className="small-icon"><BarChart3 size={20}/></div></div><div className="bar-chart">{bars.map(b=><div key={b.label} className="bar-row"><div className="bar-meta"><span>{b.label}</span><strong>{money(b.value)}</strong></div><div className="bar-track"><div className="bar-fill" style={{width:`${Math.abs(b.value??0)/max*100}%`,background:b.color}}/></div></div>)}</div><div className="chart-note"><CircleAlert size={16}/> {!costReady?'Vendor cost summary requires the latest API deployment.':missingCost?`GP = reported call charge − available rate-card costs. ${count(missingCost)} calls still need a cost rate, so profit is provisional.`:'GP = reported call charge − registered vendor costs. No vendor CDR reconciliation required.'}</div></section>
+        <section className="card"><div className="card-title"><div><h3>Call charge breakdown</h3><p>Amounts in Indonesian rupiah</p></div><div className="small-icon"><BarChart3 size={20}/></div></div><div className="bar-chart">{bars.map(b=><div key={b.label} className="bar-row"><div className="bar-meta"><span>{b.label}</span><strong>{money(b.value)}</strong></div><div className="bar-track"><div className="bar-fill" style={{width:`${Math.abs(b.value??0)/max*100}%`,background:b.color}}/></div></div>)}</div><div className="chart-note"><CircleAlert size={16}/> {pending?'Final GP is pending until OLX billing review is complete.':!costReady?'Vendor cost summary requires the latest API deployment.':missingCost?`GP = final call charge − available rate-card costs. ${count(missingCost)} calls still need a cost rate, so profit is provisional.`:'GP = final call charge − registered vendor costs. '}</div></section>
         <section className="card coverage-card"><div className="card-title"><div><h3>Rating coverage</h3><p>CDRs eligible for rating</p></div><div className="small-icon"><Activity size={20}/></div></div><div className="donut" style={{background:`conic-gradient(#0ea5e9 0 ${coverage}%, #f8bb72 ${coverage}% 100%)`}}><div className="donut-center"><strong>{percent(coverage)}</strong><span>Rated</span></div></div><div className="coverage-legend"><div><span><i style={{background:'#0ea5e9'}}/>Simulated</span><strong>{count(simulated)}</strong></div><div><span><i style={{background:'#f8bb72'}}/>Held for review</span><strong>{count(held)}</strong></div><div><span><i style={{background:'#d7e4eb'}}/>No billable usage</span><strong>{count(skipped)}</strong></div></div></section>
       </div>
-      <section className="card table-card"><div className="card-title"><div><h3>Customer call charges</h3><p>Source files and revenue totals by call month</p></div><span className="badge blue">Simulation</span></div><div className="table-scroll"><table><thead><tr><th>Customer / source file</th><th>Call month</th><th>CDRs</th><th>Source charge</th><th>Registered vendor cost</th><th>Estimated GP</th><th></th></tr></thead><tbody>{rows.map((r,i)=><tr key={r.company_key+r.source_reference+summaryMonth(r)+i}><td><div className="customer-cell"><div className="customer-avatar">{r.company_key.slice(0,2).toUpperCase()}</div><div><strong>{r.company_key}</strong><span>{r.source_reference}</span></div></div></td><td>{summaryMonthLabel(summaryMonth(r))}</td><td>{count(r.total_cdr)}</td><td>{money(r.source_call_charge)}</td><td>{money(r.registered_vendor_cost)}</td><td><strong>{r.registered_vendor_cost==null?'—':money(num(r.source_call_charge)-num(r.registered_vendor_cost))}</strong>{num(r.missing_vendor_cost_cdrs)>0&&<span className="cell-sub">Provisional</span>}</td><td><button className="outline-button small" onClick={()=>onExplore(r.company_key,summaryMonth(r))}>Inspect</button></td></tr>)}</tbody></table></div><div className="table-footer"><span>{rows.length} customer / source month{rows.length!==1?'s':''}</span><span>Not an invoice or posted charge</span></div></section>
+      <section className="card table-card"><div className="card-title"><div><h3>Customer call charges</h3><p>Final/confirmed revenue totals by call month</p></div><span className="badge blue">Simulation</span></div><div className="table-scroll"><table><thead><tr><th>Customer / source file</th><th>Call month</th><th>CDRs</th><th>Final call charge</th><th>Registered vendor cost</th><th>Estimated GP</th><th></th></tr></thead><tbody>{rows.map((r,i)=><tr key={r.company_key+r.source_reference+summaryMonth(r)+i}><td><div className="customer-cell"><div className="customer-avatar">{r.company_key.slice(0,2).toUpperCase()}</div><div><strong>{r.company_key}</strong><span>{r.source_reference}</span></div></div></td><td>{summaryMonthLabel(summaryMonth(r))}</td><td>{count(r.total_cdr)}</td><td>{money(revenue(r))}{r.company_key==='olx-id'&&num(r.pending_final_cdrs??(r.final_call_charge==null?r.total_cdr:0))>0&&<span className="cell-sub">Pending review</span>}</td><td>{money(r.registered_vendor_cost)}</td><td><strong>{r.registered_vendor_cost==null||revenue(r)==null||(r.company_key==='olx-id'&&num(r.pending_final_cdrs)>0)?'—':money(num(revenue(r))-num(r.registered_vendor_cost))}</strong>{num(r.missing_vendor_cost_cdrs)>0&&<span className="cell-sub">Provisional</span>}</td><td><button className="outline-button small" onClick={()=>onExplore(r.company_key,summaryMonth(r))}>Inspect</button></td></tr>)}</tbody></table></div><div className="table-footer"><span>{rows.length} customer / source month{rows.length!==1?'s':''}</span><span>Not an invoice or posted charge</span></div></section>
     </>}
   </div>;
 }
