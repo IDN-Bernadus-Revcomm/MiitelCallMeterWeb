@@ -106,6 +106,10 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     const directState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:adminCookie}}))).json();assert.equal(directState.directUploadBase,'https://miitelcallmeterapi.onrender.com');assert.equal(directState.importEnabled,true);
     const userState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:signedCookie}}))).json();assert.equal(userState.importEnabled,true);assert.equal(userState.masterWriteEnabled,false);
     const reviewUrl=prod+'/api/master/workspace?resource=reconciliation-review';
+    const timezoneUrl=prod+'/api/master/workspace?resource=reconciliation-timezone';
+    assert.equal((await masterWorkspace.fetch(new Request(timezoneUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:'{}'}))).status,403);
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/reconciliation-timezone');assert.equal(JSON.parse(options.body).timezone,'UTC');return Response.json({originalMonth:'2026-07',correctedMonth:'2026-08'});};
+    assert.equal((await masterWorkspace.fetch(new Request(timezoneUrl,{method:'POST',headers:{cookie:adminCookie,origin:prod,'Content-Type':'application/json'},body:JSON.stringify({timezone:'UTC'})}))).status,200);
     const candidatesUrl=prod+'/api/master/workspace?resource=reconciliation-candidates&company=olx-id&month=2026-07&call_ids=one%2Ctwo';
     assert.equal((await masterWorkspace.fetch(new Request(candidatesUrl,{headers:{cookie:signedCookie}}))).status,403);
     globalThis.fetch=async(url)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/reconciliation-candidates?company=olx-id&month=2026-07&call_ids=one%2Ctwo');return Response.json({groups:[]});};
