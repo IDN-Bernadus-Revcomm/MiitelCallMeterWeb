@@ -153,6 +153,9 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     const vendorForm=new FormData();vendorForm.append('companyKey','demo-company');vendorForm.append('file',new File(['sample'],'demo.csv'));vendorForm.append('month','2026-11');vendorForm.append('previewHash','a'.repeat(64));
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/vendor-import-upload');assert.equal(options.body.get('month'),'2026-11');return Response.json({inserted:1});};
     assert.equal((await importUpload.fetch(new Request(uploadUrl+'?source=telkom',{method:'POST',headers:{cookie:signedCookie,origin:prod},body:vendorForm}))).status,200);
+    const historyForm=new FormData();historyForm.append('companyKey','demo-company');historyForm.append('file',new File(['Sequence ID,User name\na,Agent'],'call_list.csv'));historyForm.append('previewHash','a'.repeat(64));
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/username-import-upload');assert.equal(options.body.get('companyKey'),'demo-company');assert.equal(options.body.get('previewHash'),'a'.repeat(64));return Response.json({mapped:1});};
+    assert.equal((await importUpload.fetch(new Request(uploadUrl+'?source=history',{method:'POST',headers:{cookie:signedCookie,origin:prod},body:historyForm}))).status,200);
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=unknown',{headers:{cookie:adminCookie}}))).status,405);
     const signedOut=await logout.fetch(new Request(base+'/api/auth/logout',{method:'POST',headers:{origin:base,cookie:signedCookie}}));
     assert.ok(signedOut.headers.get('Set-Cookie').includes('Max-Age=0'));

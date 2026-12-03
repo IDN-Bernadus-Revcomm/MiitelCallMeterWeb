@@ -184,11 +184,11 @@ function uploadProxy(mode){
       return res.status(400).json({message:'Company key and CDR file required'});
     const form=new FormData();
     form.append('companyKey',req.body.companyKey);
-    const vendor=req.query.source==='telkom';
+    const vendor=req.query.source==='telkom',history=req.query.source==='history';
     for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])])if(typeof req.body[key]==='string')form.append(key,req.body[key]);
     form.append('file',new Blob([req.file.buffer]),req.file.originalname);
-    const queue=!vendor&&mode==='import-upload'&&req.query.background==='true';
-    return proxy(res,'cdr/'+(vendor?'vendor-':queue?'queue-':'')+mode,{method:'POST',body:form});
+    const queue=!vendor&&!history&&mode==='import-upload'&&req.query.background==='true';
+    return proxy(res,'cdr/'+(history?'username-':vendor?'vendor-':queue?'queue-':'')+mode,{method:'POST',body:form});
   };
 }
 app.post('/api/cdr/preview-upload',sameOrigin,requireAuth,upload.single('file'),uploadProxy('preview-upload'));
