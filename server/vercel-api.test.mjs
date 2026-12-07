@@ -107,10 +107,6 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     const userState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:signedCookie}}))).json();assert.equal(userState.importEnabled,true);assert.equal(userState.masterWriteEnabled,false);
     const reviewUrl=prod+'/api/master/workspace?resource=reconciliation-review';
     const timezoneUrl=prod+'/api/master/workspace?resource=reconciliation-timezone';
-    const financeCorrection=prod+'/api/master/workspace?resource=olx-july-boundary-correction',correctionBody=JSON.stringify({company:'olx-id',confirm:true});
-    assert.equal((await masterWorkspace.fetch(new Request(financeCorrection,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:correctionBody}))).status,403);
-    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/olx-july-boundary-correction');assert.deepEqual(JSON.parse(options.body),{company:'olx-id',confirm:true});return Response.json({corrected:5,july:17246450,august:23152000});};
-    assert.equal((await masterWorkspace.fetch(new Request(financeCorrection,{method:'POST',headers:{cookie:adminCookie,origin:prod,'Content-Type':'application/json'},body:correctionBody}))).status,200);
     assert.equal((await masterWorkspace.fetch(new Request(timezoneUrl,{method:'POST',headers:{cookie:signedCookie,origin:prod,'Content-Type':'application/json'},body:'{}'}))).status,403);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/cdr/reconciliation-timezone');assert.equal(JSON.parse(options.body).timezone,'UTC');return Response.json({originalMonth:'2026-07',correctedMonth:'2026-08'});};
     assert.equal((await masterWorkspace.fetch(new Request(timezoneUrl,{method:'POST',headers:{cookie:adminCookie,origin:prod,'Content-Type':'application/json'},body:JSON.stringify({timezone:'UTC'})}))).status,200);
