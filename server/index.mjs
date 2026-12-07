@@ -146,6 +146,8 @@ app.get('/api/master/number-details',requireAuth,(req,res)=>{
 app.get('/api/master/workspace',requireAuth,(req,res)=>{
   const resource=req.query.resource;
   if(resource==='import-jobs'){if(demo)return res.json({ready:false,rows:[]});const qs=new URLSearchParams();for(const key of ['company','id'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/import-jobs?'+qs);}
+  if(['reconciliation-customers','reconciliation-approval-status','reconciliation-config','reconciliation-report','reconciliation-candidates'].includes(String(resource))&&!adminIn(req))return res.status(403).json({message:'Admin access required'});
+  if(resource==='approved-invoice-versions'){if(demo)return res.json({rows:[]});const qs=new URLSearchParams();for(const key of ['company','month'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/approved-invoice-versions?'+qs);}
   if(resource==='reconciliation-customers'){if(demo)return res.json({ready:false,rows:[]});return proxy(res,'cdr/reconciliation-customers');}
   if(resource==='reconciliation-approval-status'){if(demo)return res.json({enabled:false,state:'not_reconciled'});const qs=new URLSearchParams();for(const key of ['company','month'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/reconciliation-approval-status?'+qs);}
   if(resource==='reconciliation-compare'){if(demo)return res.status(403).json({message:'Approved comparison unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','from','to','direction','change','offset'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/reconciliation-compare?'+qs);}
@@ -154,7 +156,7 @@ app.get('/api/master/workspace',requireAuth,(req,res)=>{
   if(resource==='olx-approved-report'){if(demo)return res.status(403).json({message:'Report unavailable'});const qs=new URLSearchParams();for(const key of ['month','format','revision'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'olx-portal/download?'+qs,{},true);}
   if(resource==='reconciliation-candidates'){if(demo||!adminIn(req))return res.status(403).json({message:'Admin access required'});const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','call_id','vendor_key','call_ids','vendor_keys'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/reconciliation-candidates?'+qs);}
   if(resource==='reconciliation-config'||resource==='reconciliation-report'){if(demo)return res.json({ready:false,enabled:false});const qs=new URLSearchParams();for(const key of ['company','month','assume_jakarta','offset','status','direction'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr/'+resource+'?'+qs);}
-  if(resource==='cdr-report'){if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format','kind','assume_jakarta','from','to','direction','change'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
+  if(resource==='cdr-report'){if(req.query.kind==='reconciliation'&&!adminIn(req))return res.status(403).json({message:'Admin access required'});if(demo)return res.status(403).json({message:'Report download is unavailable in demo mode'});const qs=new URLSearchParams();for(const key of ['company','month','format','kind','assume_jakarta','from','to','direction','change'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);return proxy(res,'cdr-report/download?'+qs,{},true);}
   if(resource==='import-history'){
     if(demo)return res.json({rows:[],hasMore:false,historyReady:false});
     const qs=new URLSearchParams();for(const key of ['company','q','status','limit','offset'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
@@ -170,7 +172,7 @@ app.get('/api/master/workspace',requireAuth,(req,res)=>{
   return proxy(res,'master/'+resource+'?'+qs);
 });
 app.post('/api/master/workspace',sameOrigin,requireAuth,(req,res)=>{
-  if(req.query.resource==='reconciliation-run'){if(demo)return res.status(403).json({message:'Reconciliation unavailable in demo mode'});return proxy(res,'cdr/reconciliation-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});}
+  if(req.query.resource==='reconciliation-run'){if(!adminIn(req))return res.status(403).json({message:'Admin access required'});if(demo)return res.status(403).json({message:'Reconciliation unavailable in demo mode'});return proxy(res,'cdr/reconciliation-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});}
   if(demo||(req.query.resource!=='rating-simulate'&&!adminIn(req)))return res.status(403).json({message:'Admin access required'});
   if(req.query.resource==='reconciliation-approval')return proxy(res,'cdr/reconciliation-approval',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});
   if(req.query.resource==='reconciliation-review')return proxy(res,'cdr/reconciliation-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});
@@ -189,6 +191,7 @@ function uploadProxy(mode){
     const form=new FormData();
     form.append('companyKey',req.body.companyKey);
     const vendor=req.query.source==='telkom',history=req.query.source==='history';
+    if(vendor&&!adminIn(req))return res.status(403).json({message:'Admin access required'});
     for(const key of ['sourceTimezone','sourceCurrency','previewHash',...(vendor?['month']:[])])if(typeof req.body[key]==='string')form.append(key,req.body[key]);
     form.append('file',new Blob([req.file.buffer]),req.file.originalname);
     const queue=!vendor&&!history&&mode==='import-upload'&&req.query.background==='true';
