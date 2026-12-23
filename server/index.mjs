@@ -69,6 +69,10 @@ app.post('/api/auth/logout',sameOrigin,(_req,res)=>{
 // Dedicated external allowlist; all internal routes are denied for OLX.
 app.use('/api',(req,res,next)=>{
   if(!olxIn(req))return next();
+  if(req.path==='/master/workspace'&&req.method==='POST'&&req.query.resource==='olx-approve'){
+    if(!req.headers.origin)return res.status(403).json({message:'Origin not allowed'});
+    return sameOrigin(req,res,()=>proxy(res,'olx-portal/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:req.body?.month,revision:req.body?.revision})}));
+  }
   if(req.path!=='/master/workspace'||req.method!=='GET')return res.status(403).json({message:'Not available in OLX portal'});
   const resource=req.query.resource;
   if(resource==='olx-months')return proxy(res,'olx-portal/months');

@@ -90,6 +90,11 @@ export async function handleVercelRequest(request,route){
   if(isOlx){
     if(route!=='master-workspace')return reply({message:'Not available in OLX portal'},403);
     const resource=url.searchParams.get('resource');
+    if(resource==='olx-approve'&&isPost){
+      if(origin!==url.origin)return reply({message:'Origin not allowed'},403);
+      const body=await request.json().catch(()=>null);
+      return proxy(cfg,'olx-portal/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:body?.month,revision:body?.revision})});
+    }
     if(resource==='olx-months'&&request.method==='GET')return proxy(cfg,'olx-portal/months');
     if(resource==='olx-cdrs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','direction','username','a','b','from','to','offset']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/cdrs?'+qs);}
     if(resource==='olx-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','format']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/download?'+qs,{},true);}
