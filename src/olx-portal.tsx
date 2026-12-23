@@ -5,7 +5,11 @@ import {durationMMSS} from './display-format';
 type DirectionStat={direction:string;cdrs:string};
 
 type Month={month:string;cdrs:string;directionStats:DirectionStat[];reconciliationStatus?:string;approvedRevision?:number;approvedAt?:string;reconciledAt?:string|null};
-function ReconciliationBadge({month}:{month?:Month}){return <span className="badge green" title={month?.approvedAt?'Approved: '+new Date(month.approvedAt).toLocaleString('en-GB',{timeZone:'Asia/Jakarta'})+' WIB':undefined}>Approved{month?.approvedRevision?' v'+month.approvedRevision:''}</span>}
+function ReconciliationBadge({month}:{month?:Month}){
+  if(!month?.approvedRevision)return null;
+  const approvedAt=month.approvedAt?new Date(month.approvedAt).toLocaleString('en-GB',{timeZone:'Asia/Jakarta'}):null;
+  return <span className="badge green" title={approvedAt?`Approved ${approvedAt} WIB`:undefined}>Recon v{month.approvedRevision}</span>;
+}
 type Row={id:string;sequence_id:string;username:string|null;call_at:string|null;caller:string|null;recipient:string|null;direction:string;call_zone?:'JJ'|'LK';outcome:string;duration:number|null;charge_status:'Charged'|'Not charged'|'Pending';billing_duration_seconds?:number;billable_seconds?:number;billing_duration_basis?:'telkom'|'miitel'};
 type Data={rows:Row[];directionStats:DirectionStat[];hasMore:boolean;approvedRevision?:number;approvedAt?:string};
 const base='/api/master/workspace?';
