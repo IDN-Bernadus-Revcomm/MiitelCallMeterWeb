@@ -104,6 +104,16 @@ test('Vercel endpoints provide authenticated server-side proxy, never a client t
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=import-history&company=demo-company&limit=25',{headers:{cookie:signedCookie}}))).status,200);
     const prod='https://miitel-call-meter-web.vercel.app';process.env.BACKEND_URL='https://miitelcallmeterapi.onrender.com';process.env.ENABLE_CDR_IMPORT='true';
     const directState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:adminCookie}}))).json();assert.equal(directState.directUploadBase,'https://miitelcallmeterapi.onrender.com');assert.equal(directState.importEnabled,true);
+    const custom='https://callmeter.example.com';
+    const direct=async url=>(await (await session.fetch(new Request(url+'/api/session',{headers:{cookie:adminCookie}}))).json()).directUploadBase;
+    process.env.CALLMETER_CUSTOM_ORIGIN=custom+'/';
+    assert.equal(await direct(custom),directState.directUploadBase);
+    assert.equal(await direct(prod),directState.directUploadBase);
+    assert.equal(await direct(custom+'.invalid'),null);
+    globalThis.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).origin,custom);return Response.json({token:'test'});};
+    assert.equal((await masterWorkspace.fetch(new Request(custom+'/api/master/workspace?resource=cdr-upload-permit',{method:'POST',headers:{cookie:adminCookie,origin:custom,'Content-Type':'application/json'},body:JSON.stringify({origin:prod,mode:'preview-upload'})}))).status,200);
+    delete process.env.CALLMETER_CUSTOM_ORIGIN;
+    assert.equal(await direct(custom),null);
     const userState=await (await session.fetch(new Request(prod+'/api/session',{headers:{cookie:signedCookie}}))).json();assert.equal(userState.importEnabled,true);assert.equal(userState.masterWriteEnabled,false);
     const reviewUrl=prod+'/api/master/workspace?resource=reconciliation-review';
     const timezoneUrl=prod+'/api/master/workspace?resource=reconciliation-timezone';

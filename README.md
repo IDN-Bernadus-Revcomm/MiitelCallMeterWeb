@@ -114,3 +114,12 @@ the server-side secrets, then run `npm start`.
 
 No customer CDR files, real call-charge snapshots, or private credentials
 are included in this repository.
+
+### Custom domain
+
+Connect the hostname to the production Vercel project and verify DNS and HTTPS.
+For direct uploads and downloads, set `CALLMETER_CUSTOM_ORIGIN` on Render first,
+then in Vercel Production, and redeploy both. Use one exact HTTPS origin such as
+`https://callmeter.example.com`, without a path or wildcard. Keep the primary
+`CORS_ORIGIN` unchanged to preserve access from the original Vercel hostname.
+Each domain has its own login session and file permits.

@@ -30,7 +30,10 @@ function config(){
   };
 }
 function directUploadBase(cfg,origin){
-  try{const backend=new URL(cfg.backend);return origin==='https://miitel-call-meter-web.vercel.app'&&backend.origin==='https://miitelcallmeterapi.onrender.com'&&!backend.username&&!backend.password?backend.origin:null;}catch{return null;}
+  const custom=process.env.CALLMETER_CUSTOM_ORIGIN?.trim()??'';
+  const extra=/^https:\/\/[a-z0-9.-]+\/?$/i.test(custom)?custom.toLowerCase().replace(/\/$/,''):null;
+  if(origin!=='https://miitel-call-meter-web.vercel.app'&&origin!==extra)return null;
+  try{const backend=new URL(cfg.backend);return backend.origin==='https://miitelcallmeterapi.onrender.com'&&!backend.username&&!backend.password?backend.origin:null;}catch{return null;}
 }
 async function proxy(cfg,path,options={},binary=false){
   try{
