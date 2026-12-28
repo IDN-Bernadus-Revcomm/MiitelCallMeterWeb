@@ -590,6 +590,17 @@ tbody tr:hover{background:#f7fbfe}
 .outbound-bands button:hover,.outbound-bands button[aria-pressed=true]{background:#eff9ff;border-color:#078fcf}
 .outbound-bands strong{font-size:19px;color:#28475c}
 .outbound-bands b{color:#0079b4;margin-top:4px}
-.outbound-preview{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:10px;background:#edf7fd;color:#28475c;font-size:14px}
-.outbound-preview>div{flex:1 1 360px}
-.outbound-preview>div p{margin:4px 0 0;font-size:13px;line-height:1.5;color:#506d80}
+.outbound-preview{display:grid;gap:12px;padding:15px;border-radius:10px;background:#edf7fd;color:#28475c;font-size:14px}
+.outbound-scope,.outbound-total{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.outbound-scope>div:first-child,.outbound-total>div{flex:1 1 340px}
+.outbound-preview p{margin:4px 0 0;font-size:13px;line-height:1.5;color:#506d80}
+.outbound-switch{display:flex;flex-wrap:wrap;gap:3px;background:white;padding:3px;border:1px solid #c9e0ef;border-radius:10px}
+.outbound-switch button{padding:8px 12px;font-size:13px;font-weight:650;cursor:pointer;border:0;background:transparent;color:#506d80;border-radius:7px}
+.outbound-switch button[aria-pressed=true]{background:#24485e;color:white}
+.outbound-total{border-top:1px solid #c9e0ef;padding-top:12px}
+.outbound-days summary{cursor:pointer;color:#0073a8;font-weight:650;font-size:13px}
+.outbound-days .table-scroll{max-height:320px;margin-top:10px;background:white}
+.outbound-days table{min-width:340px;font-size:13px;font-variant-numeric:tabular-nums}
+.outbound-days th,.outbound-days td{padding:7px 12px}
+.outbound-days :is(th,td):not(:first-child){text-align:right}
+.outbound-preview .detail-modal .action-buttons{flex-wrap:wrap}
