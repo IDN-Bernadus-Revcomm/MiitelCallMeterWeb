@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {LayoutDashboard,ClipboardList,FileSpreadsheet,ShieldCheck,LogOut,Download,CalendarDays,Menu,Search,ChevronLeft,ChevronRight,PhoneCall,RefreshCw,ArrowLeft} from 'lucide-react';
-import {durationMMSS} from './display-format';
+import {durationMMSS,durationSeconds} from './display-format';
 
 type DirectionStat={direction:string;cdrs:string};
 
@@ -18,7 +18,7 @@ function OlxApprovalStatus({approvedAt}:{approvedAt?:string|null}){
 type Row={id:string;sequence_id:string;username:string|null;call_at:string|null;caller:string|null;recipient:string|null;direction:string;call_zone?:'JJ'|'LK';outcome:string;duration:number|null;charge_status:'Charged'|'Not charged'|'Pending';billing_duration_seconds?:number;billable_seconds?:number;billing_duration_basis?:'telkom'|'miitel'};
 type Data={month:string;rows:Row[];directionStats:DirectionStat[];hasMore:boolean;approvedRevision?:number;approvedAt?:string};
 const base='/api/master/workspace?';
-const blank={username:'',a:'',b:'',direction:'',from:'',to:''};
+const blank={username:'',a:'',b:'',direction:'',from:'',to:'',outcome:'',durationMin:'',durationMax:''};
 const count=(n:unknown)=>new Intl.NumberFormat('en-US').format(Number(n)||0);
 const displayMonth=(m:string)=>m==='unknown'?'Unknown month':new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
 async function json<T>(path:string,options:RequestInit={}):Promise<T>{const r=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});const d=await r.json().catch(()=>null);if(!r.ok||d===null)throw new Error(d?.message||'Unable to load data');return d;}
@@ -37,6 +37,24 @@ function OlxOverview({months,period,onInspect}:{months:Month[];period:string;onI
 }
 export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|null;onExit:()=>void}){
   const [page,setPage]=useState<'dashboard'|'cdrs'|'report'>('dashboard'),[mobile,setMobile]=useState(false),[months,setMonths]=useState<Month[]>([]),[month,setMonth]=useState(''),[data,setData]=useState<Data|null>(null),[loading,setLoading]=useState(true),[monthLoading,setMonthLoading]=useState(true),[error,setError]=useState(''),[downloadError,setDownloadError]=useState(''),[busy,setBusy]=useState<'xlsx'|'pdf'|null>(null),[revision,setRevision]=useState(0),[draft,setDraft]=useState(blank),[filters,setFilters]=useState(blank),[offset,setOffset]=useState(0);
+  const [filterError,setFilterError]=useState('');
+  function resetFilters(){
+    setDraft(blank);
+    setFilters(blank);
+    setFilterError('');
+    setOffset(0);
+  }
+  function searchCalls(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    try{
+      const durationMin=durationSeconds(draft.durationMin),durationMax=durationSeconds(draft.durationMax);
+      if(durationMin!==''&&durationMax!==''&&Number(durationMin)>Number(durationMax))
+        throw new Error('Minimum duration exceeds maximum duration.');
+      setFilterError('');
+      setFilters({...draft,username:draft.username.trim(),a:draft.a.trim(),b:draft.b.trim(),durationMin,durationMax});
+      setOffset(0);
+    }catch(e){setFilterError(e instanceof Error?e.message:'Invalid duration.');}
+  }
   const [period,setPeriod]=useState('all');
   const [approving,setApproving]=useState(false),[approvalError,setApprovalError]=useState('');
   const inspectedMonth=months.find(record=>record.month===month&&record.month===data?.month&&record.approvedRevision===data.approvedRevision);
@@ -59,7 +77,7 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
   useEffect(()=>{let current=true;const c=new AbortController();setMonthLoading(true);setError('');json<{rows:Month[]}>(base+'resource=olx-months',{signal:c.signal}).then(d=>{if(current){const approved=d.rows.filter(r=>r.reconciliationStatus==='approved'&&r.approvedRevision);setMonths(approved);setMonth(m=>approved.some(r=>r.month===m)?m:approved[0]?.month||'');setPeriod(m=>m==='all'||approved.some(r=>r.month===m)?m:'all');}}).catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setMonthLoading(false)});return()=>{current=false;c.abort()}},[revision]);
   const query=page!=='dashboard'&&month?new URLSearchParams({resource:'olx-cdrs',month,...(page==='cdrs'?filters:blank),offset:String(page==='cdrs'?offset:0)}).toString():'';
   useEffect(()=>{if(!query){setData(null);setLoading(false);return;}let current=true;const c=new AbortController();setLoading(true);setError('');setData(null);json<Data>(base+query,{signal:c.signal}).then(d=>{if(current)setData(d.approvedRevision?d:null)}).catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setLoading(false)});return()=>{current=false;c.abort()}},[query,revision]);
-  function navigate(p:typeof page,selectedMonth?:string){if(selectedMonth){setMonth(selectedMonth);setDraft(blank);setFilters(blank);}else if(page==='dashboard'&&p!=='dashboard'&&period!=='all'){setMonth(period);setDraft(blank);setFilters(blank);}setApprovalError('');setPage(p);setMobile(false);setOffset(0);setDownloadError('');window.scrollTo(0,0);}
+  function navigate(p:typeof page,selectedMonth?:string){if(selectedMonth){setMonth(selectedMonth);resetFilters();}else if(page==='dashboard'&&p!=='dashboard'&&period!=='all'){setMonth(period);resetFilters();}setApprovalError('');setPage(p);setMobile(false);setOffset(0);setDownloadError('');window.scrollTo(0,0);}
   async function logout(){try{await json('/api/auth/logout',{method:'POST'})}finally{onExit()}}
   async function download(format:'xlsx'|'pdf'){if(busy||!month)return;setBusy(format);setDownloadError('');try{
     let response:Response|undefined;
@@ -78,10 +96,44 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
       {page==='dashboard'&&<div className="olx-hero"><div><span className="eyebrow">OLX CALL CHARGE WORKSPACE</span><h2>Welcome to your call dashboard</h2><p>Check call activity and charge status for each month.</p><button className="outline-button" onClick={()=>navigate('report')}>View monthly report</button><div className="hero-context"><CalendarDays size={15}/>{period==='all'?'All months':displayMonth(period)}<span>·</span>OLX</div></div><PhoneCall size={84} strokeWidth={1.5}/></div>}
       {error&&<div className="error-box" role="alert">{error}</div>}{(monthLoading||(page!=='dashboard'&&loading))&&<div className="loading-card">Loading call records…</div>}{!monthLoading&&!month&&!error&&<div className="empty-card"><CalendarDays/><h3>No approved reports available</h3><p>MiiTel will publish your call records after reconciliation and invoice approval.</p></div>}
       {page==='dashboard'&&!monthLoading&&months.length>0&&<OlxOverview months={months} period={period} onInspect={m=>navigate('cdrs',m)}/>}
-      {page==='cdrs'&&month&&<section className="card"><div className="card-title"><div><h3>Search call records</h3><p>Search by username, caller, recipient, direction and date. Use -- for missing usernames or quotation marks for an exact username, e.g. “NaN”.</p></div></div><form className="cdr-filter-grid cdr-detail-filters" onSubmit={e=>{e.preventDefault();setFilters({...draft,username:draft.username.trim(),a:draft.a.trim(),b:draft.b.trim()});setOffset(0)}}>{([['username','Username'],['a','A Number'],['b','B Number']] as const).map(([key,label])=><label className="field" key={key}><span>{label}</span><input maxLength={100} placeholder={key==='username'?'Search name, --, or "NaN"':'Search '+label} value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/></label>)}<label className="field"><span>Direction</span><select value={draft.direction} onChange={e=>setDraft(d=>({...d,direction:e.target.value}))}><option value="">All directions</option><option value="inbound">Inbound</option><option value="outbound">Outbound</option><option value="internal">Internal</option></select></label>{(['from','to'] as const).map(k=><label className="field" key={k}><span>{k==='from'?'From date & time':'To date & time'}</span><input type="datetime-local" step="1" value={draft[k]} onChange={e=>setDraft(d=>({...d,[k]:e.target.value}))}/></label>)}<div className="cdr-filter-actions"><button className="primary-button" type="submit"><Search size={16}/> Search</button><button className="outline-button" type="button" onClick={()=>{setDraft(blank);setFilters(blank);setOffset(0)}}>Reset</button></div></form></section>}
+      {page==='cdrs'&&month&&<section className="card">
+        <div className="card-title"><div><h3>Search call records</h3>
+          <p>Use -- for missing usernames or quotes for an exact username, e.g. “NaN”.</p>
+        </div></div>
+        <form className="cdr-filter-grid cdr-detail-filters olx-call-filters" onSubmit={searchCalls}>
+          {([['username','Username'],['a','A Number'],['b','B Number']] as const).map(([key,label])=>
+            <label className="field" key={key}><span>{label}</span>
+              <input maxLength={100} placeholder={key==='username'?'Search name, --, or "NaN"':'Search '+label} value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/>
+            </label>)}
+          <label className="field"><span>Direction</span>
+            <select value={draft.direction} onChange={e=>setDraft(d=>({...d,direction:e.target.value}))}>
+              <option value="">All directions</option><option value="inbound">Inbound</option><option value="outbound">Outbound</option><option value="internal">Internal</option>
+            </select>
+          </label>
+          <label className="field"><span>Outcome</span>
+            <select value={draft.outcome} onChange={e=>setDraft(d=>({...d,outcome:e.target.value}))}>
+              <option value="">All outcomes</option><option value="completed">Completed</option><option value="missed">Missed</option><option value="unknown">Unknown</option>
+            </select>
+          </label>
+          <div className="field" role="group" aria-labelledby="olx-duration">
+            <span id="olx-duration">Duration (seconds or mm:ss)</span>
+            <div className="olx-duration-range">
+              {(['durationMin','durationMax'] as const).map(k=>
+                <input key={k} aria-label={k==='durationMin'?'Minimum duration':'Maximum duration'} placeholder={k==='durationMin'?'Min':'Max'}
+                  maxLength={16} value={draft[k]} onChange={e=>{setFilterError('');setDraft(d=>({...d,[k]:e.target.value}))}}/>)}
+            </div>
+          </div>
+          {(['from','to'] as const).map(k=><label className="field" key={k}><span>{k==='from'?'From date & time':'To date & time'}</span><input type="datetime-local" step="1" value={draft[k]} onChange={e=>setDraft(d=>({...d,[k]:e.target.value}))}/></label>)}
+          <div className="cdr-filter-actions">
+            <button className="primary-button" type="submit"><Search size={16}/> Search</button>
+            <button className="outline-button" type="button" onClick={resetFilters}>Reset</button>
+          </div>
+        </form>
+        {filterError&&<div className="error-box" role="alert">{filterError}</div>}
+      </section>}
       {page!=='dashboard'&&data&&<>
       {page==='report'&&<section className="card"><div className="card-title"><div><h3>Monthly report · {displayMonth(month)}</h3><p>Download all CDRs for the selected month, charge status and Telkom zone totals.</p></div></div>{downloads}{downloadError&&<div className="error-box">{downloadError}</div>}<p className="chart-note">Only approved reconciliation snapshots are included.</p></section>}
-      {page==='cdrs'&&<section className="card table-card"><div className="card-title"><div><h3>Call detail records</h3><ReconciliationBadge month={inspectedMonth}/><p>Selected month · approved call records</p><p>Telkom zone: <strong>JJ</strong> = Jarak Jauh (long distance) · <strong>LK</strong> = Lokal (local). — = no confirmed zone.</p></div>{downloads}</div>{inspectedMonth&&<div className="action-buttons"><OlxApprovalStatus approvedAt={inspectedMonth.customerApprovedAt}/>{inspectedMonth.customerApprovalEnabled&&!inspectedMonth.customerApprovedAt&&<button className="primary-button" disabled={approving} onClick={()=>void approveRecon()}>{approving?'Approving…':'Approve recon'}</button>}</div>}{approvalError&&<div className="error-box" role="alert">{approvalError}</div>}{downloadError&&<div className="error-box">{downloadError}</div>}{!data.rows.length?<div className="empty-card">No matching calls.</div>:<div className="table-scroll"><table><thead><tr><th>Call date & time</th><th>Username</th><th>A Number</th><th>B Number</th><th>Direction</th><th>Call Zone</th><th>Outcome</th><th>Duration</th><th>Charge status</th></tr></thead><tbody>{data.rows.map(r=><tr key={r.id}><td>{r.call_at?.replace('T',' ')||'—'}</td><td>{r.username||'—'}</td><td>{r.caller||'—'}</td><td>{r.recipient||'—'}</td><td>{r.direction}</td><td>{r.call_zone?<span className={'badge '+(r.call_zone==='JJ'?'blue':'green')} title={r.call_zone==='JJ'?'Jarak Jauh (long distance)':'Lokal (local)' }>{r.call_zone}</span>:<span title="No confirmed Telkom zone">—</span>}</td><td><span className={'badge '+(r.outcome==='completed'?'green':'gray')}>{r.outcome}</span></td><td>{durationMMSS(r.duration)}{r.billable_seconds!=null&&<span className="cell-sub" title={r.billing_duration_basis==='telkom'?'Telkom duration: '+durationMMSS(r.billing_duration_seconds):'MiiTel duration'}>Billed {durationMMSS(r.billable_seconds)}</span>}</td><td><span className={'badge '+(r.charge_status==='Charged'?'green':r.charge_status==='Not charged'?'gray':'amber')}>{r.charge_status??'Pending'}</span></td></tr>)}</tbody></table></div>}<div className="table-footer"><span>{data.rows.length?`Rows ${offset+1}–${offset+data.rows.length}`:'0 rows'}</span><div className="pagination"><button className="icon-button" aria-label="Previous page" disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-25))}><ChevronLeft size={18}/></button><button className="icon-button" aria-label="Next page" disabled={!data.hasMore} onClick={()=>setOffset(v=>v+25)}><ChevronRight size={18}/></button></div></div></section>}</>}
+      {page==='cdrs'&&<section className="card table-card"><div className="card-title"><div><h3>Call detail records</h3><ReconciliationBadge month={inspectedMonth}/><p>{count(data.directionStats.reduce((total,row)=>total+Number(row.cdrs),0))} matching calls{Object.values(filters).some(Boolean)&&' · Downloads and approval cover the full month.'}</p><p>Telkom zone: <strong>JJ</strong> = Jarak Jauh (long distance) · <strong>LK</strong> = Lokal (local). — = no confirmed zone.</p></div>{downloads}</div>{inspectedMonth&&<div className="action-buttons"><OlxApprovalStatus approvedAt={inspectedMonth.customerApprovedAt}/>{inspectedMonth.customerApprovalEnabled&&!inspectedMonth.customerApprovedAt&&<button className="primary-button" disabled={approving} onClick={()=>void approveRecon()}>{approving?'Approving…':'Approve recon'}</button>}</div>}{approvalError&&<div className="error-box" role="alert">{approvalError}</div>}{downloadError&&<div className="error-box">{downloadError}</div>}{!data.rows.length?<div className="empty-card">No matching calls.</div>:<div className="table-scroll"><table><thead><tr><th>Call date & time</th><th>Username</th><th>A Number</th><th>B Number</th><th>Direction</th><th>Call Zone</th><th>Outcome</th><th>Duration</th><th>Charge status</th></tr></thead><tbody>{data.rows.map(r=><tr key={r.id}><td>{r.call_at?.replace('T',' ')||'—'}</td><td>{r.username||'—'}</td><td>{r.caller||'—'}</td><td>{r.recipient||'—'}</td><td>{r.direction}</td><td>{r.call_zone?<span className={'badge '+(r.call_zone==='JJ'?'blue':'green')} title={r.call_zone==='JJ'?'Jarak Jauh (long distance)':'Lokal (local)' }>{r.call_zone}</span>:<span title="No confirmed Telkom zone">—</span>}</td><td><span className={'badge '+(r.outcome==='completed'?'green':'gray')}>{r.outcome}</span></td><td>{durationMMSS(r.duration)}{r.billable_seconds!=null&&<span className="cell-sub" title={r.billing_duration_basis==='telkom'?'Telkom duration: '+durationMMSS(r.billing_duration_seconds):'MiiTel duration'}>Billed {durationMMSS(r.billable_seconds)}</span>}</td><td><span className={'badge '+(r.charge_status==='Charged'?'green':r.charge_status==='Not charged'?'gray':'amber')}>{r.charge_status??'Pending'}</span></td></tr>)}</tbody></table></div>}<div className="table-footer"><span>{data.rows.length?`Rows ${offset+1}–${offset+data.rows.length}`:'0 rows'}</span><div className="pagination"><button className="icon-button" aria-label="Previous page" disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-25))}><ChevronLeft size={18}/></button><button className="icon-button" aria-label="Next page" disabled={!data.hasMore} onClick={()=>setOffset(v=>v+25)}><ChevronRight size={18}/></button></div></div></section>}</>}
       <footer className="app-footer"><span>MiiTel × OLX · CallMeter</span><span>Customer portal</span></footer>
     </div></main></div>
   </div>;

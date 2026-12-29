@@ -604,3 +604,6 @@ tbody tr:hover{background:#f7fbfe}
 .outbound-days th,.outbound-days td{padding:7px 12px}
 .outbound-days :is(th,td):not(:first-child){text-align:right}
 .outbound-preview .detail-modal .action-buttons{flex-wrap:wrap}
+
+.olx-call-filters .field { min-width:0; }
+.olx-duration-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }

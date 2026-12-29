@@ -15,3 +15,13 @@ export function displayDecimal(value:unknown):string{
   if(typeof value==='number'&&!Number.isInteger(value)||typeof value==='string'&&/^[+-]?\d+\.\d+$/.test(value))return decimal(value);
   return String(value);
 }
+
+// Match the elapsed time shown in the CDR table. A single number is seconds.
+export function durationSeconds(input:string):string{
+  const text=input.trim();
+  if(!text)return '';
+  if(!/^\d+(?::[0-5]\d){0,2}$/.test(text))throw new Error('Enter seconds, MM:SS or HH:MM:SS for duration.');
+  const seconds=text.split(':').reduce((sum,part)=>sum*60+Number(part),0);
+  if(seconds>2147483647)throw new Error('Duration is too long.');
+  return String(seconds);
+}
