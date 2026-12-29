@@ -18,7 +18,7 @@ function OlxApprovalStatus({approvedAt}:{approvedAt?:string|null}){
 type Row={id:string;sequence_id:string;username:string|null;call_at:string|null;caller:string|null;recipient:string|null;direction:string;call_zone?:'JJ'|'LK';outcome:string;duration:number|null;charge_status:'Charged'|'Not charged'|'Pending';billing_duration_seconds?:number;billable_seconds?:number;billing_duration_basis?:'telkom'|'miitel'};
 type Data={month:string;rows:Row[];directionStats:DirectionStat[];hasMore:boolean;approvedRevision?:number;approvedAt?:string};
 const base='/api/master/workspace?';
-const blank={username:'',a:'',b:'',direction:'',from:'',to:'',outcome:'',durationMin:'',durationMax:''};
+const blank={username:'',a:'',b:'',direction:'',from:'',to:'',outcome:'',chargeStatus:'',durationMin:'',durationMax:''};
 const count=(n:unknown)=>new Intl.NumberFormat('en-US').format(Number(n)||0);
 const displayMonth=(m:string)=>m==='unknown'?'Unknown month':new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T00:00:00Z'));
 async function json<T>(path:string,options:RequestInit={}):Promise<T>{const r=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});const d=await r.json().catch(()=>null);if(!r.ok||d===null)throw new Error(d?.message||'Unable to load data');return d;}
@@ -113,6 +113,13 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
           <label className="field"><span>Outcome</span>
             <select value={draft.outcome} onChange={e=>setDraft(d=>({...d,outcome:e.target.value}))}>
               <option value="">All outcomes</option><option value="completed">Completed</option><option value="missed">Missed</option><option value="unknown">Unknown</option>
+            </select>
+          </label>
+          <label className="field"><span>Charge status</span>
+            <select value={draft.chargeStatus} onChange={e=>setDraft(d=>({...d,chargeStatus:e.target.value}))}>
+              <option value="">All charge statuses</option>
+              <option value="charged">Charged</option>
+              <option value="not_charged">Not charged</option>
             </select>
           </label>
           <div className="field" role="group" aria-labelledby="olx-duration">
