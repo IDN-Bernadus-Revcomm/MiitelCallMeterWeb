@@ -609,3 +609,12 @@ tbody tr:hover{background:#f7fbfe}
 .olx-duration-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .olx-agent-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .olx-agent-heading .text-button { padding:0 4px; }
+.olx-agent-trigger { width:100%; min-height:43px; padding:10px 13px; background:#fff; border:1px solid #d7e3ec; border-radius:9px; color:#273f50; font-size:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.olx-agent-trigger>span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.olx-agent-trigger[aria-expanded=true] { border-color:#078fcf; box-shadow:0 0 0 3px #d8f2ff; }
+.olx-agent-select .dropdown-option { font-size:14px; color:#28475d; padding:10px 13px; }
+.olx-agent-select .dropdown-option>span { overflow-wrap:anywhere; }
+.olx-agent-select .dropdown-option.highlighted { box-shadow:inset 3px 0 #078fcf; }
+.olx-agent-select .dropdown-option[aria-selected=true] { color:#0579af; font-weight:700; }
+.olx-agent-select .dropdown-search input { padding:8px 0; min-height:38px; }
+.olx-agent-select .dropdown-search .text-button { display:flex; padding:4px; }

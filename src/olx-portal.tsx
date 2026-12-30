@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {LayoutDashboard,ClipboardList,FileSpreadsheet,ShieldCheck,LogOut,Download,CalendarDays,Menu,Search,ChevronLeft,ChevronRight,PhoneCall,RefreshCw,ArrowLeft} from 'lucide-react';
+import {OlxAgentSelect} from './olx-agent-select';
 import {durationMMSS,durationSeconds} from './display-format';
 
 type DirectionStat={direction:string;cdrs:string};
@@ -121,13 +122,7 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
               </button>
             </div>
             {typeAgent?<input id="olx-agent" maxLength={100} placeholder="Search all or part of a name" value={draft.username} onChange={e=>changeAgent(e.target.value)}/>:
-              <select id="olx-agent" value={draft.username} onChange={e=>changeAgent(e.target.value)} disabled={loading}>
-                <option value="">All agents</option>
-                <option value="--">No agent</option>
-                {draft.username.startsWith('"')&&!agents.includes(draft.username.slice(1,-1))&&
-                  <option value={draft.username}>{draft.username.slice(1,-1)}</option>}
-                {agents.map(name=><option key={name} value={'"'+name+'"'}>{name}</option>)}
-              </select>}
+              <OlxAgentSelect key={month} agents={agents} value={draft.username} onChange={changeAgent} disabled={loading}/>}
           </div>
           {([['a','A Number'],['b','B Number']] as const).map(([key,label])=>
             <label className="field" key={key}><span>{label}</span>
