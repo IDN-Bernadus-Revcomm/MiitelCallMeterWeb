@@ -618,3 +618,8 @@ tbody tr:hover{background:#f7fbfe}
 .olx-agent-select .dropdown-option[aria-selected=true] { color:#0579af; font-weight:700; }
 .olx-agent-select .dropdown-search input { padding:8px 0; min-height:38px; }
 .olx-agent-select .dropdown-search .text-button { display:flex; padding:4px; }
+.olx-agent-trigger small { margin-left:auto; white-space:nowrap; color:#0579af; font-weight:700; }
+.olx-agent-select .dropdown-options { max-height:min(255px,35vh); }
+.olx-agent-footer { display:flex; align-items:center; flex-wrap:wrap; gap:4px; border-top:1px solid #d7e3ec; padding:8px 10px; }
+.olx-agent-footer span { margin-right:auto; color:#526f84; font-size:13px; }
+.olx-agent-footer .primary-button { min-height:32px; padding:6px 12px; font-size:13px; }

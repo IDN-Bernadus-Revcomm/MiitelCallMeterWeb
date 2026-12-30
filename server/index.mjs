@@ -77,7 +77,7 @@ app.use('/api',(req,res,next)=>{
   const resource=req.query.resource;
   if(resource==='olx-months')return proxy(res,'olx-portal/months');
   if(resource==='olx-cdrs'||resource==='olx-report'){
-    const qs=new URLSearchParams();for(const key of resource==='olx-cdrs'?['month','direction','username','a','b','from','to','offset','outcome','durationMin','durationMax','chargeStatus']:['month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
+    const qs=new URLSearchParams();for(const key of resource==='olx-cdrs'?['month','direction','username','a','b','from','to','offset','outcome','durationMin','durationMax','chargeStatus','agentNames']:['month','format'])if(typeof req.query[key]==='string')qs.set(key,req.query[key]);
     return proxy(res,'olx-portal/'+(resource==='olx-cdrs'?'cdrs':'download')+'?'+qs,{},resource==='olx-report');
   }
   return res.status(403).json({message:'Not available in OLX portal'});
