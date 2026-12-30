@@ -89,10 +89,14 @@ Explorer only after the complete file is committed.
 Set a unique random `OLX_ACCESS_TOKEN` (at least 32 characters) in Vercel
 as a server-only secret, different from every internal access/API key.
 The OLX login link is `https://miitel-call-meter-web.vercel.app/#olx`.
-This shared team credential creates a read-only OLX session; it cannot
+This shared team credential creates an OLX session. It cannot
 access internal API routes, other tenants, uploads, vendor costs,
 pricing, gross profit, or internal reconciliation reports. The portal
 has its own customer-only dashboard, CDR explorer and Excel/PDF export.
+CDR Explorer exports all rows matching the last applied search, across
+all pages. With no filters, or from Call Status Report, downloads cover
+the full month. Approval always applies to the whole published revision.
+Keep the access key out of links and client-side code.
 Rotate or remove the token to revoke existing OLX sessions. Never share
 internal credentials with the customer. A token collision fails closed.
 

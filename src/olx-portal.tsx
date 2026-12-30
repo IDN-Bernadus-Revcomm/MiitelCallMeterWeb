@@ -91,19 +91,41 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
   }
   useEffect(()=>{let current=true;const c=new AbortController();setMonthLoading(true);setError('');json<{rows:Month[]}>(base+'resource=olx-months',{signal:c.signal}).then(d=>{if(current){const approved=d.rows.filter(r=>r.reconciliationStatus==='approved'&&r.approvedRevision);setMonths(approved);setMonth(m=>approved.some(r=>r.month===m)?m:approved[0]?.month||'');setPeriod(m=>m==='all'||approved.some(r=>r.month===m)?m:'all');}}).catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setMonthLoading(false)});return()=>{current=false;c.abort()}},[revision]);
   const {agentNames,...fields}=page==='cdrs'?filters:blank;
-  const query=page!=='dashboard'&&month?new URLSearchParams({resource:'olx-cdrs',month,...fields,...(agentNames.length?{agentNames:JSON.stringify(agentNames)}:{}),offset:String(page==='cdrs'?offset:0)}).toString():'';
+  const applied={...fields,...(agentNames.length?{agentNames:JSON.stringify(agentNames)}:{})};
+  const filtered=Object.values(applied).some(Boolean);
+  const query=page!=='dashboard'&&month?new URLSearchParams({resource:'olx-cdrs',month,...applied,offset:String(page==='cdrs'?offset:0)}).toString():'';
   useEffect(()=>{if(!query){setData(null);setLoading(false);return;}let current=true;const c=new AbortController();setLoading(true);setError('');setData(null);json<Data>(base+query,{signal:c.signal}).then(d=>{if(current)setData(d.approvedRevision?d:null)}).catch(e=>{if(current)setError(e.message)}).finally(()=>{if(current)setLoading(false)});return()=>{current=false;c.abort()}},[query,revision]);
   function navigate(p:typeof page,selectedMonth?:string){if(selectedMonth){setMonth(selectedMonth);resetFilters();}else if(page==='dashboard'&&p!=='dashboard'&&period!=='all'){setMonth(period);resetFilters();}setApprovalError('');setPage(p);setMobile(false);setOffset(0);setDownloadError('');window.scrollTo(0,0);}
   async function logout(){try{await json('/api/auth/logout',{method:'POST'})}finally{onExit()}}
   async function download(format:'xlsx'|'pdf'){if(busy||!month)return;setBusy(format);setDownloadError('');try{
+    const report={month,format,...(filtered?{revision:data?.approvedRevision,filters:applied}:{})};
+    const post={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(report)};
     let response:Response|undefined;
-    if(directUploadBase){const permit=await fetch(base+'resource=olx-report-permit',{credentials:'same-origin',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month,format})});const p=await permit.json().catch(()=>null);if(permit.ok&&p?.token){try{response=await fetch(new URL('/olx-portal/download',directUploadBase),{credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+p.token}})}catch{/* fallback to same-origin */}}else if(p?.message!=='Direct report download is not enabled for this origin')throw new Error(p?.message||'Could not authorize download');}
-    if(!response)response=await fetch(base+new URLSearchParams({resource:'olx-report',month,format}),{credentials:'same-origin',cache:'no-store'});
+    if(directUploadBase){
+      const permit=await fetch(base+'resource=olx-report-permit',{...post,credentials:'same-origin'});
+      const p=await permit.json().catch(()=>null);
+      if(permit.ok&&p?.token){
+        try{
+          const path=filtered?'/olx-portal/filtered-download':'/olx-portal/download';
+          response=await fetch(new URL(path,directUploadBase),{
+            ...(filtered?post:{}),credentials:'omit',cache:'no-store',
+            headers:{...(filtered?post.headers:{}),Authorization:'Bearer '+p.token}
+          });
+        }catch{/* Retry with the same report scope through the portal. */}
+      }else if(p?.message!=='Direct report download is not enabled for this origin'&&p?.message!=='Direct download unavailable'){
+        throw new Error(p?.message||'Could not authorize download');
+      }
+    }
+    if(!response){
+      response=filtered
+        ?await fetch(base+'resource=olx-filtered-report',{...post,credentials:'same-origin',cache:'no-store'})
+        :await fetch(base+new URLSearchParams({resource:'olx-report',month,format}),{credentials:'same-origin',cache:'no-store'});
+    }
     const type=format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     if(!response.ok||!response.headers.get('Content-Type')?.startsWith(type)){const d=await response.json().catch(()=>null);throw new Error(d?.message||'Unable to download report');}
-    const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||`OLX-${month}-v${data?.approvedRevision||months.find(m=>m.month===month)?.approvedRevision||1}-CDR.${format}`;document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||`OLX-${month}-v${data?.approvedRevision||months.find(m=>m.month===month)?.approvedRevision||1}-CDR${filtered?'-filtered':''}.${format}`;document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch(e){setDownloadError(e instanceof Error?e.message:'Download failed');}finally{setBusy(null)}}
-  const downloads=<div className="cdr-report-actions">{(['xlsx','pdf'] as const).map(f=><button key={f} className="outline-button" disabled={!month||Boolean(busy)} onClick={()=>void download(f)}><Download size={16}/> {busy===f?'Preparing…':f==='xlsx'?'Download Excel':'Download PDF'}</button>)}</div>;
+  const downloads=<div className="cdr-report-actions">{(['xlsx','pdf'] as const).map(f=><button key={f} className="outline-button" disabled={!month||Boolean(busy)||(filtered&&!data?.directionStats.some(row=>Number(row.cdrs)>0))} onClick={()=>void download(f)}><Download size={16}/> {busy===f?'Preparing…':f==='xlsx'?'Download Excel':'Download PDF'}</button>)}</div>;
   const nav=[{id:'dashboard' as const,label:'Dashboard',icon:LayoutDashboard},{id:'cdrs' as const,label:'CDR Explorer',icon:ClipboardList},{id:'report' as const,label:'Call Status Report',icon:FileSpreadsheet}];
   const title=nav.find(n=>n.id===page)?.label;
   return <div className="app-shell olx-shell">{mobile&&<button className="mobile-overlay" aria-label="Close menu" onClick={()=>setMobile(false)}/>}<aside className={'sidebar '+(mobile?'sidebar-open':'')}><div className="brand"><div className="brand-symbol"><img src="/miitel-symbol.png" alt="MiiTel"/></div><div><div className="brand-name">Call<span>Meter</span></div><div className="brand-subtitle">OLX CUSTOMER PORTAL</div></div></div><nav className="sidebar-navigation" aria-label="OLX portal navigation"><div className="sidebar-group"><span className="sidebar-label">OLX WORKSPACE</span>{nav.map(n=><button key={n.id} className={'nav-item '+(page===n.id?'nav-active':'')} onClick={()=>navigate(n.id)} aria-current={page===n.id?'page':undefined}><n.icon size={21}/><span>{n.label}</span>{page===n.id&&<span className="nav-dot"/>}</button>)}</div></nav><div className="sidebar-bottom"><div className="side-info"><div className="side-info-icon"><ShieldCheck size={19}/></div><div><strong>OLX workspace</strong><span>CDR review and approval</span></div></div><button className="nav-item" onClick={()=>void logout()}><LogOut size={19}/> <span>Sign out</span></button></div></aside>
@@ -192,8 +214,8 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
                 <ShieldCheck size={17} aria-hidden="true"/>{approving?'Approving…':'Approve recon'}
               </button>}
           </div>
-          {(agentNames.length>0||Object.values(fields).some(Boolean))&&
-            <p className="olx-records-note">Downloads and approval cover the full month.</p>}
+          {filtered&&
+            <p className="olx-records-note">Excel and PDF include all matching calls across pages. Approval covers the full month.</p>}
           {approvalError&&<div className="error-box" role="alert">{approvalError}</div>}
           {downloadError&&<div className="error-box" role="alert">{downloadError}</div>}
         </header>

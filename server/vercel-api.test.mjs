@@ -227,12 +227,27 @@ test('OLX external session is restricted to a fixed read-only portal and isolate
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/approve');assert.deepEqual(JSON.parse(options.body),{month:'2026-11',revision:2});return Response.json({approvedAt:'2026-12-23T02:00:00Z'});};
     assert.equal((await masterWorkspace.fetch(approvalRequest('https://other.example'))).status,403);
     assert.equal((await masterWorkspace.fetch(approvalRequest(base))).status,200);
-    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/cdrs?month=2026-11&direction=inbound&offset=25&outcome=completed&durationMin=0&durationMax=197&chargeStatus=not_charged&agentNames=%5B%22Ayu%22%2C%22--%22%5D');assert.equal(options.headers.Authorization,'Bearer '+api);return Response.json({rows:[],directionStats:[],zones:[],hasMore:false});};
+    globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/cdrs?month=2026-11&direction=inbound&outcome=completed&durationMin=0&durationMax=197&chargeStatus=not_charged&agentNames=%5B%22Ayu%22%2C%22--%22%5D&offset=25');assert.equal(options.headers.Authorization,'Bearer '+api);return Response.json({rows:[],directionStats:[],zones:[],hasMore:false});};
     const details=await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-cdrs&company=another-tenant&month=2026-11&direction=inbound&kind=reconciliation&pricing=internal&durationMin=0&chargeStatus=not_charged&outcome=completed&durationMax=197&offset=25&agentNames=%5B%22Ayu%22%2C%22--%22%5D',{headers:{cookie}}));assert.equal(details.status,200);
     globalThis.fetch=async(url,options)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/permit');assert.deepEqual(JSON.parse(options.body),{month:'2026-11',format:'pdf',origin:base});return Response.json({token:'scoped-olx-permit'});};
     const permit=await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-report-permit',{method:'POST',headers:{cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify({month:'2026-11',format:'pdf',company:'other',kind:'reconciliation',includePricing:true})}));assert.equal(permit.status,200);
     globalThis.fetch=async(url)=>{assert.equal(url.href,'https://miitelcallmeterapi.onrender.com/olx-portal/download?month=2026-11&format=pdf');return new Response('%PDF-1',{headers:{'Content-Type':'application/pdf'}});};
     assert.equal((await masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource=olx-report&company=other&month=2026-11&format=pdf&pricing=internal',{headers:{cookie}}))).status,200);
+    const report={month:'2026-11',format:'xlsx',revision:2,filters:{agentNames:'["Ayu","--"]',chargeStatus:'charged',durationMin:'0'}};
+    const postReport=(resource,body)=>masterWorkspace.fetch(new Request(base+'/api/master/workspace?resource='+resource,{
+      method:'POST',headers:{cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify(body)
+    }));
+    for(const permit of [true,false]){
+      const resource=permit?'olx-report-permit':'olx-filtered-report';
+      globalThis.fetch=async(url,options)=>{
+        assert.equal(url.pathname,permit?'/olx-portal/permit':'/olx-portal/filtered-download');
+        assert.deepEqual(JSON.parse(options.body),permit?{...report,origin:base}:report);
+        return permit?Response.json({token:'filtered'}):new Response('xlsx',{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}});
+      };
+      const response=await postReport(resource,{...report,includePricing:true,filters:{...report.filters,username:'',offset:25,pricing:'internal',company:'other'}});
+      assert.equal(response.status,200);
+      assert.equal((await postReport(resource,{...report,filters:{offset:25}})).status,400);
+    }
     process.env.OLX_ACCESS_TOKEN=admin;const collision=await login.fetch(new Request(base+'/api/auth/login',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:admin})}));assert.equal(collision.status,503);
   }finally{process.env=old;globalThis.fetch=oldFetch;}
 });

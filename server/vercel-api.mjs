@@ -1,3 +1,4 @@
+import {olxReportRequest,olxFilterKeys} from './olx-report.mjs';
 import { createSession, equalSecret, verifySession } from './auth.mjs';
 
 const cookieName='callmeter_session';
@@ -99,9 +100,19 @@ export async function handleVercelRequest(request,route){
       return proxy(cfg,'olx-portal/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:body?.month,revision:body?.revision})});
     }
     if(resource==='olx-months'&&request.method==='GET')return proxy(cfg,'olx-portal/months');
-    if(resource==='olx-cdrs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','direction','username','a','b','from','to','offset','outcome','durationMin','durationMax','chargeStatus','agentNames']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/cdrs?'+qs);}
+    if(resource==='olx-cdrs'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month',...olxFilterKeys,'offset']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/cdrs?'+qs);}
     if(resource==='olx-report'&&request.method==='GET'){const qs=new URLSearchParams();for(const key of ['month','format']){const value=url.searchParams.get(key);if(value!==null)qs.set(key,value);}return proxy(cfg,'olx-portal/download?'+qs,{},true);}
-    if(resource==='olx-report-permit'&&isPost){if(!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);const body=await request.json().catch(()=>null);if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'Invalid report request'},400);return proxy(cfg,'olx-portal/permit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:body.month,format:body.format,origin:url.origin})});}
+    if((resource==='olx-report-permit'||resource==='olx-filtered-report')&&isPost){
+      if(origin!==url.origin)return reply({message:'Origin not allowed'},403);
+      const report=olxReportRequest(await request.json().catch(()=>null));
+      const permit=resource==='olx-report-permit';
+      if(!report||(!permit&&!report.filters))return reply({message:'Invalid report request'},400);
+      if(permit&&!directUploadBase(cfg,url.origin))return reply({message:'Direct download unavailable'},403);
+      return proxy(cfg,permit?'olx-portal/permit':'olx-portal/filtered-download',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(permit?{...report,origin:url.origin}:report)
+      },!permit);
+    }
     return reply({message:'Not available in OLX portal'},403);
   }
   if(route==='master-workspace'){
