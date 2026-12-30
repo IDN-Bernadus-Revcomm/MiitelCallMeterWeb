@@ -623,3 +623,38 @@ tbody tr:hover{background:#f7fbfe}
 .olx-agent-footer { display:flex; align-items:center; flex-wrap:wrap; gap:4px; border-top:1px solid #d7e3ec; padding:8px 10px; }
 .olx-agent-footer span { margin-right:auto; color:#526f84; font-size:13px; }
 .olx-agent-footer .primary-button { min-height:32px; padding:6px 12px; font-size:13px; }
+
+/* The OLX sidebar has no collapse toggle. Keep its content aligned on resize. */
+.olx-shell .main-shell { transition:none; }
+
+/* OLX call records header */
+.olx-records { container-type:inline-size; }
+.olx-records-header { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px 20px; }
+.olx-records-summary { display:grid; gap:9px; }
+.olx-records-heading, .olx-records-meta, .olx-records-status, .olx-zone-key, .olx-records-actions {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+.olx-records-heading h3 { margin-right:3px; }
+.olx-records-heading>.badge { color:#126998; background:#e8f5ff; }
+.olx-records-status .badge.gray { color:#905a12; background:#fff3dc; }
+.olx-records-status .cell-sub { margin:0; color:#576e80; }
+.olx-records-meta { gap:6px 16px; color:#536e80; font-size:13px; line-height:1.5; }
+.olx-records-meta strong { color:#39566a; font-weight:650; }
+.olx-zone-key { gap:4px 12px; padding-left:16px; border-left:1px solid #d8e4ec; }
+.olx-zone-key b { color:#096f9f; margin-right:2px; }
+.olx-zone-key span:nth-child(2) b { color:#087b62; }
+.olx-records-actions .primary-button { min-height:40px; font-size:13px; padding:9px 15px; }
+.olx-records-header .olx-records-note, .olx-records-header .error-box { grid-column:1/-1; margin:0; }
+.olx-records-header .olx-records-note { color:#536e80; font-size:13px; }
+@container (max-width: 980px) {
+  .olx-records-header { grid-template-columns:1fr; gap:14px; }
+  .olx-records-actions { justify-content:space-between; }
+}
+@container (max-width: 550px) {
+  .olx-records-status { width:100%; }
+  .olx-records-meta { align-items:flex-start; flex-direction:column; }
+  .olx-zone-key { padding:0; border:0; font-size:12px; gap:4px 9px; }
+  .olx-records-actions, .olx-records-actions .cdr-report-actions { display:grid; grid-template-columns:1fr; }
+  .olx-records-actions .cdr-report-actions { grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); }
+  .olx-records-actions .outline-button { padding-inline:6px; font-size:12px; }
+}

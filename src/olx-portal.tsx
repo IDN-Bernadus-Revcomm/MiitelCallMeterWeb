@@ -166,7 +166,38 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
       </section>}
       {page!=='dashboard'&&data&&<>
       {page==='report'&&<section className="card"><div className="card-title"><div><h3>Monthly report · {displayMonth(month)}</h3><p>Download all CDRs for the selected month, charge status and Telkom zone totals.</p></div></div>{downloads}{downloadError&&<div className="error-box">{downloadError}</div>}<p className="chart-note">Only approved reconciliation snapshots are included.</p></section>}
-      {page==='cdrs'&&<section className="card table-card"><div className="card-title"><div><h3>Call detail records</h3><ReconciliationBadge month={inspectedMonth}/><p>{count(data.directionStats.reduce((total,row)=>total+Number(row.cdrs),0))} matching calls{(agentNames.length>0||Object.values(fields).some(Boolean))&&' · Downloads and approval cover the full month.'}</p><p>Telkom zone: <strong>JJ</strong> = Jarak Jauh (long distance) · <strong>LK</strong> = Lokal (local). — = no confirmed zone.</p></div>{downloads}</div>{inspectedMonth&&<div className="action-buttons"><OlxApprovalStatus approvedAt={inspectedMonth.customerApprovedAt}/>{inspectedMonth.customerApprovalEnabled&&!inspectedMonth.customerApprovedAt&&<button className="primary-button" disabled={approving} onClick={()=>void approveRecon()}>{approving?'Approving…':'Approve recon'}</button>}</div>}{approvalError&&<div className="error-box" role="alert">{approvalError}</div>}{downloadError&&<div className="error-box">{downloadError}</div>}{!data.rows.length?<div className="empty-card">No matching calls.</div>:<div className="table-scroll"><table><thead><tr><th>Call date & time</th><th>Username</th><th>A Number</th><th>B Number</th><th>Direction</th><th>Call Zone</th><th>Outcome</th><th>Duration</th><th>Charge status</th></tr></thead><tbody>{data.rows.map(r=><tr key={r.id}><td>{r.call_at?.replace('T',' ')||'—'}</td><td>{r.username||'—'}</td><td>{r.caller||'—'}</td><td>{r.recipient||'—'}</td><td>{r.direction}</td><td>{r.call_zone?<span className={'badge '+(r.call_zone==='JJ'?'blue':'green')} title={r.call_zone==='JJ'?'Jarak Jauh (long distance)':'Lokal (local)' }>{r.call_zone}</span>:<span title="No confirmed Telkom zone">—</span>}</td><td><span className={'badge '+(r.outcome==='completed'?'green':'gray')}>{r.outcome}</span></td><td>{durationMMSS(r.duration)}{r.billable_seconds!=null&&<span className="cell-sub" title={r.billing_duration_basis==='telkom'?'Telkom duration: '+durationMMSS(r.billing_duration_seconds):'MiiTel duration'}>Billed {durationMMSS(r.billable_seconds)}</span>}</td><td><span className={'badge '+(r.charge_status==='Charged'?'green':r.charge_status==='Not charged'?'gray':'amber')}>{r.charge_status??'Pending'}</span></td></tr>)}</tbody></table></div>}<div className="table-footer"><span>{data.rows.length?`Rows ${offset+1}–${offset+data.rows.length}`:'0 rows'}</span><div className="pagination"><button className="icon-button" aria-label="Previous page" disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-25))}><ChevronLeft size={18}/></button><button className="icon-button" aria-label="Next page" disabled={!data.hasMore} onClick={()=>setOffset(v=>v+25)}><ChevronRight size={18}/></button></div></div></section>}</>}
+      {page==='cdrs'&&<section className="card table-card olx-records">
+        <header className="card-title olx-records-header">
+          <div className="olx-records-summary">
+            <div className="olx-records-heading">
+              <h3>Call detail records</h3>
+              <ReconciliationBadge month={inspectedMonth}/>
+              {inspectedMonth&&<div className="olx-records-status">
+                <OlxApprovalStatus approvedAt={inspectedMonth.customerApprovedAt}/>
+              </div>}
+            </div>
+            <div className="olx-records-meta">
+              <strong>{count(data.directionStats.reduce((total,row)=>total+Number(row.cdrs),0))} matching calls</strong>
+              <div className="olx-zone-key" role="group" aria-label="Telkom call zones">
+                <span title="Jarak Jauh"><b>JJ</b> Long distance</span>
+                <span title="Lokal"><b>LK</b> Local</span>
+                <span>— Unconfirmed</span>
+              </div>
+            </div>
+          </div>
+          <div className="olx-records-actions">
+            {downloads}
+            {inspectedMonth?.customerApprovalEnabled&&!inspectedMonth.customerApprovedAt&&
+              <button className="primary-button" disabled={approving} onClick={()=>void approveRecon()}>
+                <ShieldCheck size={17} aria-hidden="true"/>{approving?'Approving…':'Approve recon'}
+              </button>}
+          </div>
+          {(agentNames.length>0||Object.values(fields).some(Boolean))&&
+            <p className="olx-records-note">Downloads and approval cover the full month.</p>}
+          {approvalError&&<div className="error-box" role="alert">{approvalError}</div>}
+          {downloadError&&<div className="error-box" role="alert">{downloadError}</div>}
+        </header>
+        {!data.rows.length?<div className="empty-card">No matching calls.</div>:<div className="table-scroll"><table><thead><tr><th>Call date & time</th><th>Username</th><th>A Number</th><th>B Number</th><th>Direction</th><th>Call Zone</th><th>Outcome</th><th>Duration</th><th>Charge status</th></tr></thead><tbody>{data.rows.map(r=><tr key={r.id}><td>{r.call_at?.replace('T',' ')||'—'}</td><td>{r.username||'—'}</td><td>{r.caller||'—'}</td><td>{r.recipient||'—'}</td><td>{r.direction}</td><td>{r.call_zone?<span className={'badge '+(r.call_zone==='JJ'?'blue':'green')} title={r.call_zone==='JJ'?'Jarak Jauh (long distance)':'Lokal (local)' }>{r.call_zone}</span>:<span title="No confirmed Telkom zone">—</span>}</td><td><span className={'badge '+(r.outcome==='completed'?'green':'gray')}>{r.outcome}</span></td><td>{durationMMSS(r.duration)}{r.billable_seconds!=null&&<span className="cell-sub" title={r.billing_duration_basis==='telkom'?'Telkom duration: '+durationMMSS(r.billing_duration_seconds):'MiiTel duration'}>Billed {durationMMSS(r.billable_seconds)}</span>}</td><td><span className={'badge '+(r.charge_status==='Charged'?'green':r.charge_status==='Not charged'?'gray':'amber')}>{r.charge_status??'Pending'}</span></td></tr>)}</tbody></table></div>}<div className="table-footer"><span>{data.rows.length?`Rows ${offset+1}–${offset+data.rows.length}`:'0 rows'}</span><div className="pagination"><button className="icon-button" aria-label="Previous page" disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-25))}><ChevronLeft size={18}/></button><button className="icon-button" aria-label="Next page" disabled={!data.hasMore} onClick={()=>setOffset(v=>v+25)}><ChevronRight size={18}/></button></div></div></section>}</>}
       <footer className="app-footer"><span>MiiTel × OLX · CallMeter</span><span>Customer portal</span></footer>
     </div></main></div>
   </div>;
