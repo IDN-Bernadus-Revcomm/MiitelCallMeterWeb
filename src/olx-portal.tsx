@@ -16,7 +16,7 @@ function OlxApprovalStatus({approvedAt}:{approvedAt?:string|null}){
   return <><span className="badge green">Approved by OLX</span><span className="cell-sub">{date} WIB</span></>;
 }
 type Row={id:string;sequence_id:string;username:string|null;call_at:string|null;caller:string|null;recipient:string|null;direction:string;call_zone?:'JJ'|'LK';outcome:string;duration:number|null;charge_status:'Charged'|'Not charged'|'Pending';billing_duration_seconds?:number;billable_seconds?:number;billing_duration_basis?:'telkom'|'miitel'};
-type Data={month:string;rows:Row[];directionStats:DirectionStat[];hasMore:boolean;approvedRevision?:number;approvedAt?:string};
+type Data={month:string;agents?:string[];rows:Row[];directionStats:DirectionStat[];hasMore:boolean;approvedRevision?:number;approvedAt?:string};
 const base='/api/master/workspace?';
 const blank={username:'',a:'',b:'',direction:'',from:'',to:'',outcome:'',chargeStatus:'',durationMin:'',durationMax:''};
 const count=(n:unknown)=>new Intl.NumberFormat('en-US').format(Number(n)||0);
@@ -38,7 +38,19 @@ function OlxOverview({months,period,onInspect}:{months:Month[];period:string;onI
 export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|null;onExit:()=>void}){
   const [page,setPage]=useState<'dashboard'|'cdrs'|'report'>('dashboard'),[mobile,setMobile]=useState(false),[months,setMonths]=useState<Month[]>([]),[month,setMonth]=useState(''),[data,setData]=useState<Data|null>(null),[loading,setLoading]=useState(true),[monthLoading,setMonthLoading]=useState(true),[error,setError]=useState(''),[downloadError,setDownloadError]=useState(''),[busy,setBusy]=useState<'xlsx'|'pdf'|null>(null),[revision,setRevision]=useState(0),[draft,setDraft]=useState(blank),[filters,setFilters]=useState(blank),[offset,setOffset]=useState(0);
   const [filterError,setFilterError]=useState('');
+  const [typeAgent,setTypeAgent]=useState(false);
+  const agents=data?.month===month?data.agents??[]:[];
+  function changeAgent(value:string){
+    setDraft(d=>({...d,username:value}));
+  }
+  function changeMonth(value:string){
+    setMonth(value);
+    setTypeAgent(false);
+    changeAgent('');
+    setFilters(f=>({...f,username:''}));
+  }
   function resetFilters(){
+    setTypeAgent(false);
     setDraft(blank);
     setFilters(blank);
     setFilterError('');
@@ -92,18 +104,34 @@ export function OlxPortal({directUploadBase,onExit}:{directUploadBase?:string|nu
   const title=nav.find(n=>n.id===page)?.label;
   return <div className="app-shell olx-shell">{mobile&&<button className="mobile-overlay" aria-label="Close menu" onClick={()=>setMobile(false)}/>}<aside className={'sidebar '+(mobile?'sidebar-open':'')}><div className="brand"><div className="brand-symbol"><img src="/miitel-symbol.png" alt="MiiTel"/></div><div><div className="brand-name">Call<span>Meter</span></div><div className="brand-subtitle">OLX CUSTOMER PORTAL</div></div></div><nav className="sidebar-navigation" aria-label="OLX portal navigation"><div className="sidebar-group"><span className="sidebar-label">OLX WORKSPACE</span>{nav.map(n=><button key={n.id} className={'nav-item '+(page===n.id?'nav-active':'')} onClick={()=>navigate(n.id)} aria-current={page===n.id?'page':undefined}><n.icon size={21}/><span>{n.label}</span>{page===n.id&&<span className="nav-dot"/>}</button>)}</div></nav><div className="sidebar-bottom"><div className="side-info"><div className="side-info-icon"><ShieldCheck size={19}/></div><div><strong>OLX workspace</strong><span>CDR review and approval</span></div></div><button className="nav-item" onClick={()=>void logout()}><LogOut size={19}/> <span>Sign out</span></button></div></aside>
     <div className="main-shell"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMobile(true)}><Menu size={23}/></button><span className="breadcrumbs">OLX <span>/</span> <strong>{title}</strong></span></div><div className="topbar-right"><button className="icon-button" aria-label="Refresh data" onClick={()=>setRevision(r=>r+1)}><RefreshCw size={19}/></button><span className="badge blue">Customer access</span><div className="profile-avatar">OLX</div></div></header><main className="content"><div className="page-stack">
-      <div className="page-intro"><div>{page==='cdrs'&&<button className="text-button cdr-back" onClick={()=>navigate('dashboard')}><ArrowLeft size={16}/> Back to monthly records</button>}<h1>{title}{page==='cdrs'&&month?' · '+displayMonth(month):''}</h1><p>{page==='dashboard'?'Review approved OLX call records by month.':page==='cdrs'?'Find individual calls in your monthly records.':'Download your monthly call status report.'}</p></div><label className="company-control"><CalendarDays size={18}/><select aria-label="Call month" value={page==='dashboard'?period:month} disabled={monthLoading||!months.length} onChange={e=>{if(page==='dashboard')setPeriod(e.target.value);else setMonth(e.target.value);setOffset(0);setDownloadError('');setApprovalError('')}}>{page==='dashboard'?<option value="all">All months</option>:<option value="">Select month</option>}{months.map(m=><option value={m.month} key={m.month}>{displayMonth(m.month)}</option>)}</select></label></div>
+      <div className="page-intro"><div>{page==='cdrs'&&<button className="text-button cdr-back" onClick={()=>navigate('dashboard')}><ArrowLeft size={16}/> Back to monthly records</button>}<h1>{title}{page==='cdrs'&&month?' · '+displayMonth(month):''}</h1><p>{page==='dashboard'?'Review approved OLX call records by month.':page==='cdrs'?'Find individual calls in your monthly records.':'Download your monthly call status report.'}</p></div><label className="company-control"><CalendarDays size={18}/><select aria-label="Call month" value={page==='dashboard'?period:month} disabled={monthLoading||!months.length} onChange={e=>{if(page==='dashboard')setPeriod(e.target.value);else changeMonth(e.target.value);setOffset(0);setDownloadError('');setApprovalError('')}}>{page==='dashboard'?<option value="all">All months</option>:<option value="">Select month</option>}{months.map(m=><option value={m.month} key={m.month}>{displayMonth(m.month)}</option>)}</select></label></div>
       {page==='dashboard'&&<div className="olx-hero"><div><span className="eyebrow">OLX CALL CHARGE WORKSPACE</span><h2>Welcome to your call dashboard</h2><p>Check call activity and charge status for each month.</p><button className="outline-button" onClick={()=>navigate('report')}>View monthly report</button><div className="hero-context"><CalendarDays size={15}/>{period==='all'?'All months':displayMonth(period)}<span>·</span>OLX</div></div><PhoneCall size={84} strokeWidth={1.5}/></div>}
       {error&&<div className="error-box" role="alert">{error}</div>}{(monthLoading||(page!=='dashboard'&&loading))&&<div className="loading-card">Loading call records…</div>}{!monthLoading&&!month&&!error&&<div className="empty-card"><CalendarDays/><h3>No approved reports available</h3><p>MiiTel will publish your call records after reconciliation and invoice approval.</p></div>}
       {page==='dashboard'&&!monthLoading&&months.length>0&&<OlxOverview months={months} period={period} onInspect={m=>navigate('cdrs',m)}/>}
       {page==='cdrs'&&month&&<section className="card">
         <div className="card-title"><div><h3>Search call records</h3>
-          <p>Use -- for missing usernames or quotes for an exact username, e.g. “NaN”.</p>
+          <p>Choose an agent for an exact match, or select No agent for calls without a username.</p>
         </div></div>
         <form className="cdr-filter-grid cdr-detail-filters olx-call-filters" onSubmit={searchCalls}>
-          {([['username','Username'],['a','A Number'],['b','B Number']] as const).map(([key,label])=>
+          <div className="field">
+            <div className="olx-agent-heading">
+              <label htmlFor="olx-agent">Agent name</label>
+              <button type="button" className="text-button" onClick={()=>{changeAgent('');setTypeAgent(v=>!v)}}>
+                {typeAgent?'Use list':'Type name'}
+              </button>
+            </div>
+            {typeAgent?<input id="olx-agent" maxLength={100} placeholder="Search all or part of a name" value={draft.username} onChange={e=>changeAgent(e.target.value)}/>:
+              <select id="olx-agent" value={draft.username} onChange={e=>changeAgent(e.target.value)} disabled={loading}>
+                <option value="">All agents</option>
+                <option value="--">No agent</option>
+                {draft.username.startsWith('"')&&!agents.includes(draft.username.slice(1,-1))&&
+                  <option value={draft.username}>{draft.username.slice(1,-1)}</option>}
+                {agents.map(name=><option key={name} value={'"'+name+'"'}>{name}</option>)}
+              </select>}
+          </div>
+          {([['a','A Number'],['b','B Number']] as const).map(([key,label])=>
             <label className="field" key={key}><span>{label}</span>
-              <input maxLength={100} placeholder={key==='username'?'Search name, --, or "NaN"':'Search '+label} value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/>
+              <input maxLength={100} placeholder={'Search '+label} value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/>
             </label>)}
           <label className="field"><span>Direction</span>
             <select value={draft.direction} onChange={e=>setDraft(d=>({...d,direction:e.target.value}))}>
